@@ -24,29 +24,24 @@ consteval auto normalize(ValidationCheck check) -> ValidationCheck {
 
 export namespace Miracle::meta {
 
-template <class Result>
-concept RuleResult_t = requires(Result result) {
-  { rules::normalize(result) } -> std::same_as<ValidationCheck>;
-};
-
 template <class R>
 concept Rule = requires(const R &rule, const ValidationContext &ctx, FindingSink &sink) {
-  RuleResult_t<decltype(rule.check(ctx, sink))>;
-  RuleResult_t<decltype(rule.check(ctx, std::nullopt))>;
+  rules::normalize(rule.check(ctx, sink));
+  rules::normalize(rule.check(ctx, std::nullopt));
 } or requires(const R &rule, const ValidationContext &ctx) {
-  RuleResult_t<decltype(rule.check(ctx))>;
+  rules::normalize(rule.check(ctx));
 } or requires(const R &rule, const std::meta::info info, FindingSink &sink) {
-  RuleResult_t<decltype(rule.check(info, sink))>;
-  RuleResult_t<decltype(rule.check(info, std::nullopt))>;
-} or requires(const R &rule, const std::meta::info info) { RuleResult_t<decltype(rule.check(info))>; };
+  rules::normalize(rule.check(info, sink));
+  rules::normalize(rule.check(info, std::nullopt));
+} or requires(const R &rule, const std::meta::info info) { rules::normalize(rule.check(info)); };
 
 template <class P>
 concept Policy = Rule<decltype(P::rules())>;
 
 template <class F>
 concept Invocable = requires(F &&predicate, const ValidationContext &ctx) {
-  RuleResult_t<decltype(predicate(ctx))>;
-} or requires(F &&predicate, const std::meta::info info) { RuleResult_t<decltype(predicate(info))>; };
+  rules::normalize(predicate(ctx));
+} or requires(F &&predicate, const std::meta::info info) { rules::normalize(predicate(info)); };
 
 template <class F>
 struct ValidationPredicate final {
@@ -65,10 +60,8 @@ struct ValidationPredicate final {
 
 template <class P>
 concept Callable = requires(const P &predicate, const ValidationContext &ctx) {
-  RuleResult_t<decltype(predicate.callable(ctx))>;
-} or requires(const P &predicate, const std::meta::info info) {
-  RuleResult_t<decltype(predicate.callable(info))>;
-};
+  rules::normalize(predicate.callable(ctx));
+} or requires(const P &predicate, const std::meta::info info) { rules::normalize(predicate.callable(info)); };
 
 } // namespace Miracle::meta
 

@@ -295,6 +295,14 @@ struct II final {
 };
 static_assert(check<User, II>().status() == ValidationStatus::InvalidDomain);
 
+struct InvalidRule final {
+  [[nodiscard]] static consteval auto check(const ValidationContext &ctx) noexcept -> User {
+    return {};
+  }
+};
+
+static_assert(not Rule<InvalidRule>);
+
 } // namespace any
 
 struct EmptyAll final {
