@@ -94,7 +94,7 @@ inline constexpr FunctionsSelector functions{};
 inline constexpr BasesSelector bases{};
 inline constexpr EnumeratorsSelector enumerators{};
 inline constexpr ParametersSelector parameters{};
-inline constexpr TemplateArgumentsSelector templateParameters{};
+inline constexpr TemplateArgumentsSelector templateArguments{};
 inline constexpr AnnotationsSelector annotations{};
 
 } // namespace Miracle::meta::rules
