@@ -6,7 +6,9 @@ import Miracle.Macros;
 import :Selection;
 import :Sink;
 
-namespace Miracle::meta::rules {
+export namespace Miracle::meta {
+
+namespace rules {
 
 consteval auto normalize(bool check) noexcept -> ValidationCheck {
   return check ? ValidationStatus::Satisfied : ValidationStatus::Unsatisfied;
@@ -20,9 +22,7 @@ consteval auto normalize(ValidationCheck check) noexcept -> ValidationCheck {
   return check;
 }
 
-} // namespace Miracle::meta::rules
-
-export namespace Miracle::meta {
+} // namespace rules
 
 template <class R>
 concept Rule = requires(const R &rule, const ValidationContext &ctx, FindingSink &sink) {
@@ -63,9 +63,7 @@ concept Callable = requires(const P &predicate, const ValidationContext &ctx) {
   rules::normalize(predicate.callable(ctx));
 } or requires(const P &predicate, const std::meta::info info) { rules::normalize(predicate.callable(info)); };
 
-} // namespace Miracle::meta
-
-namespace Miracle::meta::rules {
+namespace rules {
 
 template <Rule R>
 consteval auto adaptiveInvoke(R rule,
@@ -112,10 +110,6 @@ consteval auto adaptiveInvoke(R rule,
 
   return result;
 }
-
-} // namespace Miracle::meta::rules
-
-export namespace Miracle::meta::rules {
 
 template <Rule... R>
 struct All final {
@@ -334,4 +328,6 @@ template <Callable F>
   return PredicateRule{fwd!(callable)};
 }
 
-} // namespace Miracle::meta::rules
+} // namespace rules
+
+} // namespace Miracle::meta
