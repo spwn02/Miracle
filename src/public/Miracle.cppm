@@ -22,3 +22,4 @@ export import Miracle.Memory;
 export import Miracle.Color;
 export import Miracle.Format;
 export import Miracle.Macros;
+export import Miracle.StaticTuple;
