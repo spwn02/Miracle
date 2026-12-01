@@ -61,7 +61,17 @@ struct StaticTuple final {
   }
 
   template <usize I>
+  constexpr auto get() const noexcept -> const std::tuple_element_t<I, StaticTuple<Options, Ts...>> & {
+    return storage.[:members[I]:];
+  }
+
+  template <usize I>
   constexpr auto operator[]() noexcept -> std::tuple_element_t<I, StaticTuple<Options, Ts...>> & {
+    return get<I>();
+  }
+
+  template <usize I>
+  constexpr auto operator[]() noexcept -> const std::tuple_element_t<I, StaticTuple<Options, Ts...>> & {
     return get<I>();
   }
 };
