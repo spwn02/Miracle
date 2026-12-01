@@ -36,6 +36,8 @@ struct PanicOptions final {
   bool breakpoint{true};
 };
 
+/// Terminates the process without rendering diagnostics.
+[[noreturn]] auto panic(PanicOptions options = {}) noexcept -> void;
 /// Renders an already structured diagnostic and terminates the process.
 [[noreturn]] auto panic(Diagnostic diagnostic, PanicOptions options = {}) noexcept -> void;
 /// Adapts an Error into a diagnostic, renders it, and terminates the process.
