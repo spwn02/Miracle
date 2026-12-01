@@ -42,12 +42,20 @@ auto writePanicFallback(StringView fallback) noexcept -> void {
 
 } // namespace
 
+[[noreturn]] auto panic(PanicOptions options) noexcept -> void {
+  if (options.breakpoint) {
+    std::breakpoint_if_debugging();
+  }
+  std::terminate();
+}
+
 [[noreturn]] auto panic(Diagnostic diagnostic, PanicOptions options) noexcept -> void {
   finishPanic(std::move(diagnostic), options);
 }
 
 // The locked panic API is noexcept and terminal. Error adaptation may allocate; allocation failure therefore
-// terminates by noexcept before structured output. NOLINTNEXTLINE(bugprone-exception-escape)
+// terminates by noexcept before structured output.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 [[noreturn]] auto panic(const Error &error, PanicOptions options) noexcept -> void {
   finishPanic(diagnose(error), options);
 }
