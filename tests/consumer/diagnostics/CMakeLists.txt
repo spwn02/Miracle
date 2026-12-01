@@ -13,9 +13,10 @@ endif()
 
 project(MiracleConsumer LANGUAGES CXX)
 
-find_package(Miracle 0.5.28 CONFIG REQUIRED)
+find_package(Miracle 0.6.0 CONFIG REQUIRED)
 
-add_executable(miracle_diagnostics_consumer "${CMAKE_CURRENT_LIST_DIR}/main.cpp")
+add_executable(miracle_diagnostics_consumer
+               "${CMAKE_CURRENT_LIST_DIR}/main.cpp")
 target_compile_features(miracle_diagnostics_consumer PRIVATE cxx_std_26)
 target_link_libraries(miracle_diagnostics_consumer PRIVATE Miracle::Miracle)
 
