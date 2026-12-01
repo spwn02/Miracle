@@ -274,6 +274,7 @@ target_sources(
          src/public/bitflags/Bitflags.cppm
          src/public/debug/Debug.cppm
          src/public/macros/Macros.cppm
+         src/public/static_tuple/StaticTuple.cppm
          ${MIRACLE_BUILD_FEATURE_SOURCES}
   PRIVATE src/private/Diagnostics.cpp src/private/Error.cpp
           src/private/Panic.cpp src/private/Fs.cpp src/private/Profiling.cpp
