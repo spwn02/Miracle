@@ -76,16 +76,16 @@ consteval auto adaptiveInvoke(R rule,
 
   try {
     // Prefer context-aware overloads
-    if constexpr (requires { rule.check(ctx, sink); }) {
+    if constexpr (requires { normalize(rule.check(ctx, sink)); }) {
       result = normalize(rule.check(ctx, sink));
-    } else if constexpr (requires { rule.check(ctx); }) {
+    } else if constexpr (requires { normalize(rule.check(ctx)); }) {
       result = normalize(rule.check(ctx));
     }
 
     // Fall back to the raw reflection
-    else if constexpr (requires { rule.check(ctx.current, sink); }) {
+    else if constexpr (requires { normalize(rule.check(ctx.current, sink)); }) {
       result = normalize(rule.check(ctx.current, sink));
-    } else if constexpr (requires { rule.check(ctx.current); }) {
+    } else if constexpr (requires { normalize(rule.check(ctx.current)); }) {
       result = normalize(rule.check(ctx.current));
     }
 
