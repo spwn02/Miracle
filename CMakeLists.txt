@@ -15,7 +15,7 @@ endif()
 
 project(
   Miracle
-  VERSION 0.5.28
+  VERSION 0.6.0
   DESCRIPTION "A modern C++26 foundation library."
   LANGUAGES CXX)
 
