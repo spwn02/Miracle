@@ -359,7 +359,7 @@ struct Throwing final {
 };
 
 struct ThrowingPolicy final {
-  [[nodiscard]] static consteval auto rules() noexcept {
+  [[nodiscard]] static consteval auto rules() noexcept -> Throwing {
     return Throwing{};
   }
 };
