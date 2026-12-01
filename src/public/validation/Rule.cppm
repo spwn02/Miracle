@@ -99,7 +99,8 @@ consteval auto adaptiveInvoke(R rule,
     if (sink) {
       Finding finding = makeFinding(rule, ctx, result.status());
       finding.code = ValidationCode::UncaughtException;
-      finding.help = {exception.what()};
+      const std::string_view message = {exception.what()};
+      finding.help = {meta::defineStaticString(message), message.size()};
       finding.parent = checkpoint;
       sink->record(finding);
     }
