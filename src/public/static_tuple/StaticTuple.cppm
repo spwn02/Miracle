@@ -33,8 +33,7 @@ struct StaticTuple final {
   constexpr StaticTuple() noexcept((std::is_nothrow_default_constructible_v<Ts> and ...))
     requires(std::is_default_constructible_v<Ts> and ...)
   = default;
-  constexpr explicit StaticTuple(Ts... values) noexcept(
-      ((std::is_nothrow_move_constructible_v<Ts> and std::is_nothrow_move_assignable_v<Ts>) and ...))
+  constexpr explicit StaticTuple(Ts... values) noexcept((std::is_nothrow_move_constructible_v<Ts> and ...))
       : storage(std::move(values)...) {
   }
   constexpr ~StaticTuple() noexcept((std::is_nothrow_destructible_v<Ts> and ...)) = default;
