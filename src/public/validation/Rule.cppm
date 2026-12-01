@@ -43,7 +43,7 @@ concept Invocable = requires(F &&predicate, const ValidationContext &ctx) {
   rules::normalize(predicate(ctx));
 } or requires(F &&predicate, const std::meta::info info) { rules::normalize(predicate(info)); };
 
-template <class F>
+template <Invocable F>
 struct ValidationPredicate final {
   [[no_unique_address]] F predicate;
 
@@ -313,7 +313,7 @@ template <Selector S, Rule R>
   return {selector, requirement};
 }
 
-template <class F>
+template <Invocable F>
   requires(not Callable<F>)
 [[nodiscard]] consteval auto predicate(F &&predicate) -> decltype(auto) {
   return PredicateRule{ValidationPredicate<F>{fwd!(predicate)}};
