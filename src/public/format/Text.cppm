@@ -6,15 +6,26 @@ import Miracle.Numeric;
 /// Byte-level encoders shared by the compile-time Message and the runtime emitter. Nothing here allocates.
 namespace Miracle::format {
 
-/// Views a string literal or character array as C text: the bytes before the first NUL. The last array byte is
-/// the terminator position and is never content, so the view never exceeds `N - 1` bytes and an array without
-/// any NUL is read without passing its end.
+/// Views a string literal or character array as C text: the bytes before the first NUL. The last array byte
+/// is the terminator position and is never content, so the view never exceeds `N - 1` bytes and an array
+/// without any NUL is read without passing its end.
 template <usize N>
 [[nodiscard]] constexpr auto literalView(const char (&literal)[N]) noexcept -> std::string_view {
   usize length{};
   while (length + 1 < N and literal[length] != '\0')
     ++length;
   return std::string_view{static_cast<const char *>(literal), length};
+}
+
+/// Views a string literal or character array as C text: the bytes before the first NUL. The last array byte
+/// is the terminator position and is never content, so the view never exceeds `N - 1` bytes and an array
+/// without any NUL is read without passing its end.
+template <usize N>
+[[nodiscard]] constexpr auto literalView(const char *literal) noexcept -> std::string_view {
+  usize length{};
+  while (length + 1 < N and literal[length] != '\0')
+    ++length;
+  return std::string_view{literal, length};
 }
 
 /// Maximum number of decimal digits of a `u64`.
@@ -41,8 +52,10 @@ constexpr auto encodeDecimal(u64 value, std::array<char, maxU64Digits> &out) noe
   return byte < 0x20 or byte == 0x7F; // NOLINT(readability-magic-numbers)
 }
 
-/// Encodes one control byte as `\n`, `\r`, `\t`, `\0`, `\x1B` or uppercase `\xNN`; returns the spelling length.
-constexpr auto encodeEscape(const unsigned char byte, std::array<char, maxEscapeBytes> &out) noexcept -> usize {
+/// Encodes one control byte as `\n`, `\r`, `\t`, `\0`, `\x1B` or uppercase `\xNN`; returns the spelling
+/// length.
+constexpr auto encodeEscape(const unsigned char byte, std::array<char, maxEscapeBytes> &out) noexcept
+    -> usize {
   switch (byte) {
     case '\n': out = {'\\', 'n'}; return 2;
     case '\r': out = {'\\', 'r'}; return 2;
