@@ -122,7 +122,7 @@ public:
   }
 
 private:
-  ValidationStatus status_{ValidationStatus::Unsatisfied};
+  ValidationStatus status_{ValidationStatus::InvalidDomain};
   std::optional<FindingSink> diagnostic_;
 };
 

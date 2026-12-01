@@ -364,7 +364,7 @@ struct ThrowingPolicy final {
   }
 };
 
-static_assert(not meta::valid<User, ThrowingPolicy>());
+static_assert(meta::check<User, ThrowingPolicy>().status() == ValidationStatus::InvalidDomain);
 
 // static_assert(meta::valid<>(std::meta::info info), );
 
