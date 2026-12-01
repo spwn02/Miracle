@@ -72,9 +72,9 @@ struct DiagnosticCodeDescriptor final {
   /// Optional human-facing code prefix.
   String prefix;
   /// Canonical first-declared enumerator name, or `<unknown>`.
-  String enumerator;
+  StringView enumerator;
   /// Canonical annotation message or enumerator-name fallback.
-  String canonicalMessage;
+  StringView canonicalMessage;
   /// Non-negative numeric code representation.
   u64 numeric{};
   /// Resolved minimum zero-padding width.
@@ -117,9 +117,10 @@ template <std::meta::info Annotation>
   static_assert(diagnosticIsPrefix(Annotation) or diagnosticIsMessage(Annotation));
   constexpr auto type = diagnosticAnnotationType(Annotation);
   using AnnotationType = [:type:];
-  // Static object storage gives the text view a constant address without a function-local static, whose mangled
-  // name collides between reflection-parameterized instantiations on GCC.
-  constexpr const AnnotationType *annotationValue = std::define_static_object(std::meta::extract<AnnotationType>(Annotation));
+  // Static object storage gives the text view a constant address without a function-local static, whose
+  // mangled name collides between reflection-parameterized instantiations on GCC.
+  constexpr const AnnotationType *annotationValue =
+      std::define_static_object(std::meta::extract<AnnotationType>(Annotation));
   constexpr StringView text = annotationValue->value.view();
   return {std::define_static_string(text), text.size()};
 }
@@ -212,7 +213,7 @@ concept DiagnosticCode = diagnosticCodeValid<std::remove_cvref_t<Code>>();
 namespace Miracle {
 
 template <DiagnosticCode Code>
-[[nodiscard]] auto makeDiagnosticCodeDescriptor(Code code) -> DiagnosticCodeDescriptor {
+[[nodiscard]] constexpr auto makeDiagnosticCodeDescriptor(Code code) -> DiagnosticCodeDescriptor {
   static constexpr auto domainAnnotations = std::define_static_array(std::meta::annotations_of(^^Code));
   static constexpr auto typedAlignments =
       std::define_static_array(std::meta::annotations_of_with_type(^^Code, ^^diagnostics::Alignment));
@@ -249,13 +250,13 @@ template <DiagnosticCode Code>
   template for (constexpr auto enumerator : enumerators) {
     constexpr auto declared = std::meta::extract<Code>(std::meta::constant_of(enumerator));
     if (declared == code) {
-      descriptor.enumerator = String{std::meta::identifier_of(enumerator)};
+      descriptor.enumerator = std::meta::identifier_of(enumerator);
       descriptor.canonicalMessage = descriptor.enumerator;
       static constexpr auto annotations = std::define_static_array(std::meta::annotations_of(enumerator));
       template for (constexpr auto annotation : annotations) {
         if constexpr (diagnosticIsMessage(annotation)) {
           constexpr StringView text = diagnosticAnnotationText<annotation>();
-          descriptor.canonicalMessage.assign(text);
+          descriptor.canonicalMessage = text;
         }
       }
       break;
@@ -292,59 +293,63 @@ enum class SpanRole : u8 {
 class DiagnosticSpan final {
 public:
   /// Creates a span over explicitly supplied snippet text.
-  explicit DiagnosticSpan(String source, std::source_location location = std::source_location::current())
+  constexpr explicit DiagnosticSpan(String source,
+      std::source_location location = std::source_location::current()) noexcept
       : source_(std::move(source))
       , location_(location) {
   }
 
-  ~DiagnosticSpan() = default;
+  constexpr ~DiagnosticSpan() noexcept = default;
+
   DiagnosticSpan(const DiagnosticSpan &) = delete ("DiagnosticSpan is move-only");
   auto operator=(const DiagnosticSpan &) -> DiagnosticSpan & = delete ("DiagnosticSpan is move-only");
-  DiagnosticSpan(DiagnosticSpan &&) noexcept = default;
-  auto operator=(DiagnosticSpan &&) noexcept -> DiagnosticSpan & = default;
+  constexpr DiagnosticSpan(DiagnosticSpan &&) noexcept = default;
+  constexpr auto operator=(DiagnosticSpan &&) noexcept -> DiagnosticSpan & = default;
 
   /// Replaces the source location associated with this span while building it.
-  [[nodiscard]] auto at(this DiagnosticSpan &&self, std::source_location location) -> DiagnosticSpan {
+  [[nodiscard]] constexpr auto at(this DiagnosticSpan &&self, std::source_location location) noexcept
+      -> DiagnosticSpan {
     self.location_ = location;
     return std::move(self);
   }
 
   /// Selects a half-open source range; rendering clamps both endpoints safely.
-  [[nodiscard]] auto select(this DiagnosticSpan &&self, SourceRange selection) -> DiagnosticSpan {
+  [[nodiscard]] constexpr auto select(this DiagnosticSpan &&self, SourceRange selection) noexcept
+      -> DiagnosticSpan {
     self.selection_ = selection;
     return std::move(self);
   }
 
   /// Attaches a human-facing label to this span.
-  [[nodiscard]] auto label(this DiagnosticSpan &&self, String label) -> DiagnosticSpan {
+  [[nodiscard]] constexpr auto label(this DiagnosticSpan &&self, String label) noexcept -> DiagnosticSpan {
     self.label_ = std::move(label);
     return std::move(self);
   }
 
   /// Sets whether this is a primary or secondary span.
-  [[nodiscard]] auto role(this DiagnosticSpan &&self, SpanRole role) -> DiagnosticSpan {
+  [[nodiscard]] constexpr auto role(this DiagnosticSpan &&self, SpanRole role) noexcept -> DiagnosticSpan {
     self.role_ = role;
     return std::move(self);
   }
 
   /// Returns the explicitly supplied source snippet.
-  [[nodiscard]] auto source() const noexcept -> StringView {
+  [[nodiscard]] constexpr auto source() const noexcept -> StringView {
     return source_;
   }
   /// Returns the location metadata associated with this span.
-  [[nodiscard]] auto location() const noexcept -> std::source_location {
+  [[nodiscard]] constexpr auto location() const noexcept -> std::source_location {
     return location_;
   }
   /// Returns the optional source selection.
-  [[nodiscard]] auto selection() const noexcept -> Option<SourceRange> {
+  [[nodiscard]] constexpr auto selection() const noexcept -> Option<SourceRange> {
     return selection_;
   }
   /// Returns this span's optional label text.
-  [[nodiscard]] auto labelText() const noexcept -> StringView {
+  [[nodiscard]] constexpr auto labelText() const noexcept -> StringView {
     return label_;
   }
   /// Returns this span's rendering role.
-  [[nodiscard]] auto spanRole() const noexcept -> SpanRole {
+  [[nodiscard]] constexpr auto spanRole() const noexcept -> SpanRole {
     return role_;
   }
 
@@ -362,121 +367,123 @@ private:
 /// context without exposing mutable public state after construction.
 class Diagnostic final {
 public:
-  ~Diagnostic() = default;
+  constexpr ~Diagnostic() noexcept = default;
+
   Diagnostic(const Diagnostic &) = delete ("Diagnostic is move-only");
   auto operator=(const Diagnostic &) -> Diagnostic & = delete ("Diagnostic is move-only");
-  Diagnostic(Diagnostic &&) noexcept = default;
-  auto operator=(Diagnostic &&) noexcept -> Diagnostic & = default;
+  constexpr Diagnostic(Diagnostic &&) noexcept = default;
+  constexpr auto operator=(Diagnostic &&) noexcept -> Diagnostic & = default;
 
   /// Creates a debug diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
-  [[nodiscard]] static auto debug(Code code, std::source_location location = std::source_location::current())
-      -> Diagnostic {
+  [[nodiscard]] static constexpr auto debug(Code code,
+      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
     return Diagnostic{Severity::Debug, makeDiagnosticCodeDescriptor(code), location};
   }
 
   /// Creates a note diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
-  [[nodiscard]] static auto note(Code code, std::source_location location = std::source_location::current())
-      -> Diagnostic {
+  [[nodiscard]] static constexpr auto note(Code code,
+      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
     return Diagnostic{Severity::Note, makeDiagnosticCodeDescriptor(code), location};
   }
 
   /// Creates a warning diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
-  [[nodiscard]] static auto warning(Code code,
-      std::source_location location = std::source_location::current()) -> Diagnostic {
+  [[nodiscard]] static constexpr auto warning(Code code,
+      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
     return Diagnostic{Severity::Warning, makeDiagnosticCodeDescriptor(code), location};
   }
 
   /// Creates a error diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
-  [[nodiscard]] static auto error(Code code, std::source_location location = std::source_location::current())
-      -> Diagnostic {
+  [[nodiscard]] static constexpr auto error(Code code,
+      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
     return Diagnostic{Severity::Error, makeDiagnosticCodeDescriptor(code), location};
   }
 
   /// Overrides the canonical code message for this specific occurence.
-  [[nodiscard]] auto message(this Diagnostic &&self, String message) -> Diagnostic {
+  [[nodiscard]] constexpr auto message(this Diagnostic &&self, String message) noexcept -> Diagnostic {
     self.message_ = std::move(message);
     return std::move(self);
   }
 
   /// Replaces the diagnostic's primary source location.
-  [[nodiscard]] auto at(this Diagnostic &&self, std::source_location location) -> Diagnostic {
+  [[nodiscard]] constexpr auto at(this Diagnostic &&self, std::source_location location) noexcept
+      -> Diagnostic {
     self.location_ = location;
     return std::move(self);
   }
 
   /// Appends a structured source span.
-  [[nodiscard]] auto span(this Diagnostic &&self, DiagnosticSpan span) -> Diagnostic {
+  [[nodiscard]] constexpr auto span(this Diagnostic &&self, DiagnosticSpan span) -> Diagnostic {
     self.spans_.push_back(std::move(span));
     return std::move(self);
   }
 
   /// Appends contextual note text.
-  [[nodiscard]] auto note(this Diagnostic &&self, String note) -> Diagnostic {
+  [[nodiscard]] constexpr auto note(this Diagnostic &&self, String note) -> Diagnostic {
     self.notes_.push_back(std::move(note));
     return std::move(self);
   }
 
   /// Appends actionable help text.
-  [[nodiscard]] auto help(this Diagnostic &&self, String help) -> Diagnostic {
+  [[nodiscard]] constexpr auto help(this Diagnostic &&self, String help) -> Diagnostic {
     self.help_.push_back(std::move(help));
     return std::move(self);
   }
 
   /// Appends a causal child diagnostic.
-  [[nodiscard]] auto cause(this Diagnostic &&self, Diagnostic cause) -> Diagnostic {
+  [[nodiscard]] constexpr auto cause(this Diagnostic &&self, Diagnostic cause) -> Diagnostic {
     self.causes_.push_back(std::move(cause));
     return std::move(self);
   }
 
   /// Attaches a captured stacktrace.
-  [[nodiscard]] auto trace(this Diagnostic &&self, std::stacktrace trace) -> Diagnostic {
+  [[nodiscard]] constexpr auto trace(this Diagnostic &&self, std::stacktrace trace) noexcept -> Diagnostic {
     self.trace_ = std::move(trace);
     return std::move(self);
   }
 
   /// Returns the diagnostic severity.
-  [[nodiscard]] auto severity() const noexcept -> Severity {
+  [[nodiscard]] constexpr auto severity() const noexcept -> Severity {
     return severity_;
   }
   /// Returns the normalized runtime code descriptor.
-  [[nodiscard]] auto code() const noexcept -> const DiagnosticCodeDescriptor & {
+  [[nodiscard]] constexpr auto code() const noexcept -> const DiagnosticCodeDescriptor & {
     return code_;
   }
   /// Returns the occurence message after any override.
-  [[nodiscard]] auto messageText() const noexcept -> StringView {
+  [[nodiscard]] constexpr auto messageText() const noexcept -> StringView {
     return message_;
   }
   /// Returns the diagnostic's primary location metadata.
-  [[nodiscard]] auto location() const noexcept -> std::source_location {
+  [[nodiscard]] constexpr auto location() const noexcept -> std::source_location {
     return location_;
   }
   /// Returns attached source spans in insertion order.
-  [[nodiscard]] auto spans() const noexcept -> const Vec<DiagnosticSpan> & {
+  [[nodiscard]] constexpr auto spans() const noexcept -> const Vec<DiagnosticSpan> & {
     return spans_;
   }
   /// Returns contextual notes in insertion order.
-  [[nodiscard]] auto notes() const noexcept -> const Vec<String> & {
+  [[nodiscard]] constexpr auto notes() const noexcept -> const Vec<String> & {
     return notes_;
   }
   /// Returns help messages in insertion order.
-  [[nodiscard]] auto helpMessages() const noexcept -> const Vec<String> & {
+  [[nodiscard]] constexpr auto helpMessages() const noexcept -> const Vec<String> & {
     return help_;
   }
   /// Returns causal child diagnostics in insertion order.
-  [[nodiscard]] auto causes() const noexcept -> const Vec<Diagnostic> & {
+  [[nodiscard]] constexpr auto causes() const noexcept -> const Vec<Diagnostic> & {
     return causes_;
   }
   /// Returns the optional captured stacktrace.
-  [[nodiscard]] auto stacktrace() const noexcept -> const Option<std::stacktrace> & {
+  [[nodiscard]] constexpr auto stacktrace() const noexcept -> const Option<std::stacktrace> & {
     return trace_;
   }
 
 private:
-  Diagnostic(Severity severity, DiagnosticCodeDescriptor code, std::source_location location)
+  constexpr Diagnostic(Severity severity, DiagnosticCodeDescriptor code, std::source_location location)
       : severity_(severity)
       , code_(std::move(code))
       , message_(code_.canonicalMessage)
