@@ -33,8 +33,6 @@ CheckOptions:
   # Permit the C++26 discard-variable convention: auto _ = expression();
   - key:             readability-identifier-length.IgnoredVariableNames
     value:           '^_$'
-  # - key:             readability-identifier-naming.VariableIgnoredRegexp
-  #   value:           '^__.*$'
   - key:             readability-identifier-naming.FunctionCase
     value:           camelBack
   - key:             readability-identifier-naming.PrivateMemberCase
@@ -43,18 +41,12 @@ CheckOptions:
     value:           _
   - key:             readability-identifier-naming.StaticVariableCase
     value:           camelBack
-  - key:             readability-identifier-naming.StaticVariableSuffix
-    value:           _
   - key:             readability-identifier-naming.ClassConstantCase
     value:           camelBack
-  - key:             readability-identifier-naming.ClassConstantSuffix
-    value:           _
   - key:             readability-identifier-naming.ClassCase
     value:           CamelCase
   - key:             readability-identifier-naming.MacroDefinitionCase
     value:           UPPER_CASE
-  # - key:             bugprone-reserved-identifier.AllowedIdentifiers
-  #   value:           '^__(N|range)$'
 
   # Allow small functions inside header definitions without warnings
   - key:             readability-function-size.LineThreshold
