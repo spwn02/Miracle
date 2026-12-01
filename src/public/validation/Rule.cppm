@@ -36,7 +36,7 @@ concept Rule = requires(const R &rule, const ValidationContext &ctx, FindingSink
 } or requires(const R &rule, const std::meta::info info) { rules::normalize(rule.check(info)); };
 
 template <class P>
-concept Policy = Rule<decltype(P::rules())>;
+concept Policy = requires { P::rules(); } and Rule<decltype(P::rules())>;
 
 template <class F>
 concept Invocable = requires(F &&predicate, const ValidationContext &ctx) {
