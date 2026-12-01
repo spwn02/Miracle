@@ -41,7 +41,8 @@ add_executable(
   static-string.cpp
   feature.cpp
   color.cpp
-  format.cpp)
+  format.cpp
+  validation.cpp)
 
 target_compile_features(MiracleTests PRIVATE cxx_std_26)
 
@@ -54,19 +55,28 @@ set_target_properties(
 
 target_link_libraries(MiracleTests PRIVATE Miracle::Miracle Switch::Switch)
 
-# ALG-MOD-001, TEST-MOD-DAG-001..003, TEST-MOD-OWNER-001/002: provider/ownership/acyclicity/forbidden-edge validation over
-# the actual sources (duplicate primaries, cycles, Format/Color/StaticString/Diagnostics/Iter import rules, leftover
-# `module Miracle;` units and partitions outside the four partitioned modules).
-find_package(Python3 COMPONENTS Interpreter QUIET)
+# ALG-MOD-001, TEST-MOD-DAG-001..003, TEST-MOD-OWNER-001/002:
+# provider/ownership/acyclicity/forbidden-edge validation over the actual
+# sources (duplicate primaries, cycles,
+# Format/Color/StaticString/Diagnostics/Iter import rules, leftover `module
+# Miracle;` units and partitions outside the four partitioned modules).
+find_package(
+  Python3
+  COMPONENTS Interpreter
+  QUIET)
 if(Python3_Interpreter_FOUND)
-  add_test(NAME Miracle.Modules.Graph
-           COMMAND "${Python3_EXECUTABLE}"
-                   "${PROJECT_SOURCE_DIR}/scripts/ci/module-graph.py" --root
-                   "${PROJECT_SOURCE_DIR}")
+  add_test(
+    NAME Miracle.Modules.Graph
+    COMMAND
+      "${Python3_EXECUTABLE}"
+      "${PROJECT_SOURCE_DIR}/scripts/ci/module-graph.py" --root
+      "${PROJECT_SOURCE_DIR}")
 endif()
 
-# TEST-BLD-INSTALL-005, TEST-REC-IMPORT-001: every primary module must be consumable through a direct import alone: no umbrella, no transitive
-# reliance on another module's re-export. One probe per module; all are built with the normal test build.
+# TEST-BLD-INSTALL-005, TEST-REC-IMPORT-001: every primary module must be
+# consumable through a direct import alone: no umbrella, no transitive reliance
+# on another module's re-export. One probe per module; all are built with the
+# normal test build.
 file(GLOB miracle_import_probes CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/import/*.cpp")
 foreach(probe IN LISTS miracle_import_probes)
@@ -324,8 +334,10 @@ miracle_add_meta_compile_fail_test(
 miracle_add_compile_fail_test(Disabled compile-fail/feature-disabled.cpp
                               "error[FEA007]: feature `tracing` is not enabled")
 miracle_add_compile_fail_test(
-  Cycle compile-fail/feature-cycle.cpp
-  "error[FEA005]: feature dependency cycle: cycle-a --> cycle-b --> cycle-c --> cycle-a")
+  Cycle
+  compile-fail/feature-cycle.cpp
+  "error[FEA005]: feature dependency cycle: cycle-a --> cycle-b --> cycle-c --> cycle-a"
+)
 miracle_add_compile_fail_test(
   Conflict compile-fail/feature-conflict.cpp
   "error[FEA006]: feature conflict: `first` conflicts with `second`")
@@ -345,21 +357,29 @@ miracle_add_compile_fail_test(
   DiagnosticEmptyPrefix compile-fail/diagnostic-empty-prefix.cpp
   "because 'EmptyPrefix' does not satisfy 'DiagnosticCode'")
 miracle_add_compile_fail_test(
-  FormatOrderFieldAfterNote compile-fail/format-order-field-after-note.cpp "no matching member function for call to 'field'")
+  FormatOrderFieldAfterNote compile-fail/format-order-field-after-note.cpp
+  "no matching member function for call to 'field'")
 miracle_add_compile_fail_test(
-  FormatOrderContextAfterNote compile-fail/format-order-context-after-note.cpp "no matching member function for call to 'context'")
+  FormatOrderContextAfterNote compile-fail/format-order-context-after-note.cpp
+  "no matching member function for call to 'context'")
 miracle_add_compile_fail_test(
-  FormatOrderSecondContext compile-fail/format-order-second-context.cpp "no matching member function for call to 'context'")
+  FormatOrderSecondContext compile-fail/format-order-second-context.cpp
+  "no matching member function for call to 'context'")
 miracle_add_compile_fail_test(
-  FormatOrderNoteAfterHelp compile-fail/format-order-note-after-help.cpp "no matching member function for call to 'note'")
+  FormatOrderNoteAfterHelp compile-fail/format-order-note-after-help.cpp
+  "no matching member function for call to 'note'")
 miracle_add_compile_fail_test(
-  FormatEmptyFieldKey compile-fail/format-empty-field-key.cpp "no matching member function for call to 'field'")
+  FormatEmptyFieldKey compile-fail/format-empty-field-key.cpp
+  "no matching member function for call to 'field'")
 miracle_add_compile_fail_test(
-  FormatAppendToDiagnostic compile-fail/format-append-to-diagnostic.cpp "no matching member function for call to 'append'")
+  FormatAppendToDiagnostic compile-fail/format-append-to-diagnostic.cpp
+  "no matching member function for call to 'append'")
 miracle_add_compile_fail_test(
-  FormatStaticAssertMessage compile-fail/format-static-assert-message.cpp "static assertion failed: error[FMT007]: bad Iter pipeline")
+  FormatStaticAssertMessage compile-fail/format-static-assert-message.cpp
+  "static assertion failed: error[FMT007]: bad Iter pipeline")
 miracle_add_compile_fail_test(
-  FormatStyledRuntimeView compile-fail/format-styled-runtime-view.cpp "no matching function for call to 'styled'")
+  FormatStyledRuntimeView compile-fail/format-styled-runtime-view.cpp
+  "no matching function for call to 'styled'")
 miracle_add_compile_fail_test(
   FormatFragmentRuntimeView compile-fail/format-fragment-runtime-view.cpp
   "no matching function for call to 'fragment'")
@@ -367,39 +387,55 @@ miracle_add_compile_fail_test(
   FormatOrderFieldAfterHelp compile-fail/format-order-field-after-help.cpp
   "no matching member function for call to 'field'")
 miracle_add_compile_fail_test(
-  FormatCapacityOverflow compile-fail/format-capacity-overflow.cpp
-  "format::Message capacity must leave room for the terminating NUL without wrapping")
+  FormatCapacityOverflow
+  compile-fail/format-capacity-overflow.cpp
+  "format::Message capacity must leave room for the terminating NUL without wrapping"
+)
 miracle_add_compile_fail_test(
-  ColorBraceNarrowing compile-fail/color-brace-narrowing.cpp "cannot be narrowed")
+  ColorBraceNarrowing compile-fail/color-brace-narrowing.cpp
+  "cannot be narrowed")
 miracle_add_compile_fail_test(
   FormatMessageDanglingStorage compile-fail/format-message-dangling-storage.cpp
   "pointer to subobject of 'message' is not a constant expression")
 
 miracle_add_compile_fail_test(
-  StaticStringUnmatchedOpen compile-fail/static-string-unmatched-open.cpp
-  "error[SSTR003]: staticFormat contains an unmatched or unsupported brace sequence")
+  StaticStringUnmatchedOpen
+  compile-fail/static-string-unmatched-open.cpp
+  "error[SSTR003]: staticFormat contains an unmatched or unsupported brace sequence"
+)
 miracle_add_compile_fail_test(
-  StaticStringUnmatchedClose compile-fail/static-string-unmatched-close.cpp
-  "error[SSTR003]: staticFormat contains an unmatched or unsupported brace sequence")
+  StaticStringUnmatchedClose
+  compile-fail/static-string-unmatched-close.cpp
+  "error[SSTR003]: staticFormat contains an unmatched or unsupported brace sequence"
+)
 miracle_add_compile_fail_test(
-  StaticStringBadPlaceholder compile-fail/static-string-bad-placeholder.cpp
-  "error[SSTR003]: staticFormat contains an unmatched or unsupported brace sequence")
+  StaticStringBadPlaceholder
+  compile-fail/static-string-bad-placeholder.cpp
+  "error[SSTR003]: staticFormat contains an unmatched or unsupported brace sequence"
+)
 miracle_add_compile_fail_test(
   StaticStringPlaceholderCount compile-fail/static-string-placeholder-count.cpp
-  "error[SSTR004]: staticFormat placeholder count does not match argument count")
+  "error[SSTR004]: staticFormat placeholder count does not match argument count"
+)
 miracle_add_compile_fail_test(
   StaticStringWideFormat compile-fail/static-string-wide-format.cpp
   "error[SSTR002]: staticFormat currently requires a char format string")
 miracle_add_compile_fail_test(
-  StaticStringNontrivialChar compile-fail/static-string-nontrivial-char.cpp
-  "error[SSTR001]: BasicStaticString requires a trivial standard-layout character type")
+  StaticStringNontrivialChar
+  compile-fail/static-string-nontrivial-char.cpp
+  "error[SSTR001]: BasicStaticString requires a trivial standard-layout character type"
+)
 
 miracle_add_compile_fail_test(
-  IterAdaptiveInvocation compile-fail/iter-adaptive-invocation.cpp
-  "error[ITR001]: Miracle adaptive invocation requires a callable accepting the item directly")
+  IterAdaptiveInvocation
+  compile-fail/iter-adaptive-invocation.cpp
+  "error[ITR001]: Miracle adaptive invocation requires a callable accepting the item directly"
+)
 miracle_add_compile_fail_test(
-  IterAccumulatorInvocation compile-fail/iter-accumulator-invocation.cpp
-  "error[ITR002]: Miracle adaptive invocation requires a callable accepting the accumulator")
+  IterAccumulatorInvocation
+  compile-fail/iter-accumulator-invocation.cpp
+  "error[ITR002]: Miracle adaptive invocation requires a callable accepting the accumulator"
+)
 miracle_add_compile_fail_test(
   FeatureDescriptorOptions compile-fail/feature-descriptor-options.cpp
   "error[FEA009]: A Feature may contain at most one description option")

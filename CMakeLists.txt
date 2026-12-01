@@ -273,6 +273,12 @@ target_sources(
          src/public/meta/Query.cppm
          src/public/bitflags/Bitflags.cppm
          src/public/debug/Debug.cppm
+         src/public/validation/Validation.cppm
+         src/public/validation/Evaluate.cppm
+         src/public/validation/Rule.cppm
+         src/public/validation/Selection.cppm
+         src/public/validation/Sink.cppm
+         src/public/validation/Types.cppm
          src/public/macros/Macros.cppm
          src/public/static_tuple/StaticTuple.cppm
          ${MIRACLE_BUILD_FEATURE_SOURCES}
