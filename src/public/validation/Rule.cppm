@@ -8,15 +8,15 @@ import :Sink;
 
 namespace Miracle::meta::rules {
 
-consteval auto normalize(bool check) -> ValidationCheck {
+consteval auto normalize(bool check) noexcept -> ValidationCheck {
   return check ? ValidationStatus::Satisfied : ValidationStatus::Unsatisfied;
 }
 
-consteval auto normalize(ValidationStatus status) -> ValidationCheck {
+consteval auto normalize(ValidationStatus status) noexcept -> ValidationCheck {
   return status;
 }
 
-consteval auto normalize(ValidationCheck check) -> ValidationCheck {
+consteval auto normalize(ValidationCheck check) noexcept -> ValidationCheck {
   return check;
 }
 
@@ -76,25 +76,35 @@ consteval auto adaptiveInvoke(R rule,
   if (sink)
     checkpoint = sink->mark();
 
-  // Prefer context-aware overloads
-  if constexpr (requires { rule.check(ctx, sink); }) {
-    result = normalize(rule.check(ctx, sink));
-  } else if constexpr (requires { rule.check(ctx); }) {
-    result = normalize(rule.check(ctx));
-  }
+  try {
+    // Prefer context-aware overloads
+    if constexpr (requires { rule.check(ctx, sink); }) {
+      result = normalize(rule.check(ctx, sink));
+    } else if constexpr (requires { rule.check(ctx); }) {
+      result = normalize(rule.check(ctx));
+    }
 
-  // Fall back to the raw reflection
-  else if constexpr (requires { rule.check(ctx.current, sink); }) {
-    result = normalize(rule.check(ctx.current, sink));
-  } else if constexpr (requires { rule.check(ctx.current); }) {
-    result = normalize(rule.check(ctx.current));
-  }
+    // Fall back to the raw reflection
+    else if constexpr (requires { rule.check(ctx.current, sink); }) {
+      result = normalize(rule.check(ctx.current, sink));
+    } else if constexpr (requires { rule.check(ctx.current); }) {
+      result = normalize(rule.check(ctx.current));
+    }
 
-  else {
-    constexpr auto ruleName = meta::displayStringOf(^^R);
-    constexpr auto message =
-        format::message("Unsupported Validation rule interface: ").append<ruleName.size()>(ruleName.data());
-    static_assert(false, message);
+    else {
+      constexpr auto ruleName = meta::displayStringOf(^^R);
+      constexpr auto message =
+          format::message("Unsupported Validation rule interface: ").append<ruleName.size()>(ruleName.data());
+      static_assert(false, message);
+    }
+  } catch (const std::meta::exception &exception) {
+    if (sink) {
+      Finding finding = makeFinding(rule, ctx, result.status());
+      finding.code = ValidationCode::UncaughtException;
+      finding.help = {exception.what()};
+      finding.parent = checkpoint;
+      sink->record(finding);
+    }
   }
 
   if (sink and (not result and not sink->movedFrom(checkpoint)))

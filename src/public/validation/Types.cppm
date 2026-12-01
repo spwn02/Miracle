@@ -29,6 +29,7 @@ enum class[[ = diagnostics::prefix("VAL"), = diagnostics::align(3) ]] Validation
   MissingAlternative[[= diagnostics::message("no alternative condition provided")]],
   CycleDetected[[= diagnostics::message("circular dependency cycle detected")]],
   BudgetExceeded[[= diagnostics::message("diagnostics budget was exceeded")]],
+  UncaughtException[[= diagnostics::message("rule threw an exception that was not caught")]]
 };
 
 [[nodiscard]] constexpr auto statusToCode(ValidationStatus status) noexcept -> ValidationCode {

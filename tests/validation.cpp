@@ -352,6 +352,20 @@ struct IdentifiableV2 final {
 static_assert(meta::valid<Color, IdentifiableV2>());
 static_assert(meta::valid<User, IdentifiableV2>());
 
+struct Throwing final {
+  [[nodiscard]] static consteval auto check(const Info subject) -> bool {
+    throw std::meta::exception{"good luck catching that", subject};
+  }
+};
+
+struct ThrowingPolicy final {
+  [[nodiscard]] static consteval auto rules() noexcept {
+    return Throwing{};
+  }
+};
+
+static_assert(not meta::valid<User, ThrowingPolicy>());
+
 // static_assert(meta::valid<>(std::meta::info info), );
 
 } // namespace fixtures
