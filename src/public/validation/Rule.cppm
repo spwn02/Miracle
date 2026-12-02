@@ -61,7 +61,9 @@ struct ValidationPredicate final {
 template <class P>
 concept Callable = requires(const P &predicate, const ValidationContext &ctx) {
   rules::normalize(predicate.callable(ctx));
-} or requires(const P &predicate, const std::meta::info info) { rules::normalize(predicate.callable(info)); };
+} or requires(const P &predicate, const std::meta::info info) {
+  rules::normalize(predicate.callable(info));
+} and not std::is_reference_v<P>;
 
 namespace rules {
 
@@ -321,7 +323,7 @@ template <Selector S, Rule R>
 template <Invocable F>
   requires(not Callable<F>)
 [[nodiscard]] consteval auto predicate(F &&predicate) -> decltype(auto) {
-  return PredicateRule{ValidationPredicate<F>{fwd!(predicate)}};
+  return PredicateRule{ValidationPredicate<std::remove_cvref_t<F>>{fwd!(predicate)}};
 }
 
 template <Callable F>
