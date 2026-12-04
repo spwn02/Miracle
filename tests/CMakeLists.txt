@@ -8,7 +8,7 @@ if(NOT TARGET Switch::Switch)
   FetchContent_Declare(
     Switch
     GIT_REPOSITORY https://github.com/spwn02/Switch.git
-    GIT_TAG 8941033a9fea0936fb1525ecf42f354ae916575c
+    GIT_TAG 98203048dc6afa1cd553c14604f6bd016605950c
     GIT_SHALLOW FALSE)
   FetchContent_MakeAvailable(Switch)
 endif()
