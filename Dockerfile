@@ -1,6 +1,6 @@
 # Miracle G5: Docker-only pinned Linux/x86-64 reference environment.
 # The single-platform digest is the official Ubuntu 22.04 amd64 image.
-FROM --platform=linux/amd64 ubuntu:22.04@sha256:08ea48a03a3e78ebc7cd526e6a275053223aadd88bfc09cc49b06d5281525fde
+FROM ubuntu:22.04@sha256:08ea48a03a3e78ebc7cd526e6a275053223aadd88bfc09cc49b06d5281525fde
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG CXX29_SNAPSHOT=cxx29-2026.12.01.1
