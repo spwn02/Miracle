@@ -41,7 +41,7 @@ More Rust-inspired APIs may appear over time where the model translates cleanly 
 Miracle currently targets:
 
 - the complete C++29-and-earlier language and standard-library model
-- CMake 4.4 or newer
+- CMake 4.5 or newer
 - Ninja
 - [`spwn02/clang-cxx26:cxx29`](https://github.com/spwn02/clang-cxx26/tree/cxx29) and its matching libc++ as the reference implementation, pinned in CI to the immutable `cxx29-2026.12.01.1` snapshot.
 
@@ -198,7 +198,7 @@ With the reference compiler already activated (`CXX29_CMAKE_TOOLCHAIN_FILE` set)
 
 ## Reference C++29 Docker environment
 
-Miracle uses a single [root Dockerfile](Dockerfile) with the same coherent `clang-cxx29`/libc++ snapshot as reference CI, CMake 4.4.3, Ninja, clangd and Neovim. The maintained development workflow is **standard Docker**, not Dev Containers or Codespaces.
+Miracle uses a single [root Dockerfile](Dockerfile) with the same coherent `clang-cxx29`/libc++ snapshot as reference CI, CMake 4.5.1, Ninja, clangd and Neovim. The maintained development workflow is **standard Docker**, not Dev Containers or Codespaces.
 
 ```sh
 make docker-build

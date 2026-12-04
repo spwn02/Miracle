@@ -26,11 +26,11 @@ The current Miracle reference CI configuration pins:
 | Immutable toolchain snapshot | `cxx29-2026.12.01.1` |
 | Source revision | `26d881b3f3769abc6b0482ff6bf5b90073355d70` |
 | Linux x86_64 asset | `clang-cxx29-2026.12.01.1-linux-x86_64` |
-| CI CMake version | `4.4.3` |
+| CI CMake version | `4.5.1` |
 
 These values describe the repository's **currently pinned CI snapshot**, not a promise that the mutable toolchain branch or latest published compiler release will always have the same revision. The source of truth for future CI changes is [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
-Use **CMake 4.4+** and Ninja. Install or select the reference compiler and its matching libc++ *before* the top-level CMake configuration. Do not check machine-specific compiler paths into project presets.
+Use **CMake 4.5+** and Ninja. Install or select the reference compiler and its matching libc++ *before* the top-level CMake configuration. Do not check machine-specific compiler paths into project presets.
 
 For a correctly installed reference toolchain, a typical shell setup is:
 

@@ -1,19 +1,10 @@
-cmake_minimum_required(VERSION 4.4 FATAL_ERROR)
+cmake_minimum_required(VERSION 4.5 FATAL_ERROR)
 
 # CMake has no level 29: the reference toolchain retargets level 26 at
 # -std=c++29.
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
-# CMake 4.4 still gates import std support behind its experimental UUID.
-# Standalone Miracle can enable it itself because CXX has not been discovered
-# yet. A superproject must enable the gate before its own project() call.
-if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR
-   AND CMAKE_VERSION LESS 4.5
-   AND NOT DEFINED CMAKE_EXPERIMENTAL_CXX_IMPORT_STD)
-  set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "f35a9ac6-8463-4d38-8eec-5d6008153e7d")
-endif()
 
 project(
   Miracle
@@ -31,17 +22,6 @@ if(NOT CMAKE_GENERATOR MATCHES "^Ninja")
     FATAL_ERROR
       "Miracle 0.1.0 requires a Ninja generator because CMake 4.4 only "
       "supports 'import std;' for Ninja and Ninja Multi-Config.")
-endif()
-
-# CMake 4.5 made import std generally available and no longer reports it through
-# CMAKE_CXX_COMPILER_IMPORT_STD; with 4.5 and newer the build itself decides.
-if(CMAKE_VERSION VERSION_LESS 4.5 AND NOT 26 IN_LIST
-                                      CMAKE_CXX_COMPILER_IMPORT_STD)
-  message(
-    FATAL_ERROR
-      "Miracle requires toolchain support for C++23 'import std;'. "
-      "When Miracle is a subproject, enable CMake's import-std support before "
-      "the top-level project() call.")
 endif()
 
 set(miracle_private_compile_options)

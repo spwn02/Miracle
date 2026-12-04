@@ -86,7 +86,7 @@ jobs:
             ca-certificates curl gh ninja-build python3 python3-venv zstd
 
           python3 -m venv "$RUNNER_TEMP/cmake"
-          "$RUNNER_TEMP/cmake/bin/pip" install --no-cache-dir cmake==4.4.3
+          "$RUNNER_TEMP/cmake/bin/pip" install --no-cache-dir cmake==4.5.1
           echo "$RUNNER_TEMP/cmake/bin" >> "$GITHUB_PATH"
 
       - name: Install pinned reference toolchain

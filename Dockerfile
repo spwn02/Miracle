@@ -13,8 +13,8 @@ ARG NVIM_VERSION=0.12.5
 ARG NVIM_SHA256=bce0f56eda1f1b1db6eee8f4133d7a38813ea07933837dd1777411ca384c6875
 ARG NINJA_VERSION=1.13.2
 ARG NINJA_SHA256=5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6
-ARG CMAKE_VERSION=4.4.3
-ARG CMAKE_SHA256=d6c83076c575bc00b823522ac974bda66d0af05d6ddc30e739c12385cf32c6cc
+ARG CMAKE_VERSION=4.5.1
+ARG CMAKE_SHA256=83b71181fb62b4fe8f26067a9321448572e7a43bd04ff6c7f54a24c33698f16d
 
 # Ubuntu's build-essential/libc6-dev supply the C runtime crt*.o and native
 # linker support files, NOT an alternate selected C++ compiler/standard library.
@@ -66,7 +66,7 @@ RUN set -eux; \
     /opt/cmake/bin/cmake --version
 
 # Ubuntu 22.04 ships Ninja 1.10, which cannot generate C++ modules.
-# Use the SHA-256-pinned upstream Ninja binary needed by CMake 4.4.
+# Use the SHA-256-pinned upstream Ninja binary needed by CMake 4.5.
 RUN set -eux; \
     curl --fail --location --retry 3 --silent --show-error \
       "https://github.com/ninja-build/ninja/releases/download/v$NINJA_VERSION/ninja-linux.zip" \
