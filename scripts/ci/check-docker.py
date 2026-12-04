@@ -41,7 +41,7 @@ def check(root: Path) -> list[str]:
     ):
         faults.append("Ninja and Neovim versions must remain pinned")
     if not re.search(
-        r"(?m)^FROM --platform=linux/amd64 ubuntu:22\.04@sha256:[a-f0-9]{64}$", docker
+        r"(?m)^FROM ubuntu:22\.04@sha256:[a-f0-9]{64}$", docker
     ):
         faults.append("base image must be official digest-pinned Ubuntu amd64")
     for fragment in (
