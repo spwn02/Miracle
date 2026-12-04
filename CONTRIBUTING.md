@@ -1,6 +1,6 @@
 # Contributing to Miracle
 
-Thank you for considering a contribution to Miracle, a C++26 foundation library. Miracle is intentionally strict about its foundation-layer boundary, public semantics, and compiler/toolchain provenance. Contributions of bug reports, minimal reproducers, documentation, design reviews, tests, and code are welcome.
+Thank you for considering a contribution to Miracle, a C++29 foundation library. Miracle is intentionally strict about its foundation-layer boundary, public semantics, and compiler/toolchain provenance. Contributions of bug reports, minimal reproducers, documentation, design reviews, tests, and code are welcome.
 
 Miracle is pre-1.0. An issue or pull request is a proposal for review, **not** an accepted design contract, development priority, or release commitment.
 
@@ -17,15 +17,15 @@ A complete reproducer helps investigation, but if one is not available, explain 
 
 ## Reference toolchain
 
-`master` targets the complete standardized C++26-and-earlier language and library model. The reference implementation is [`spwn02/clang-cxx26`](https://github.com/spwn02/clang-cxx26), development branch `cxx26`, **together with its matching libc++ and C++ module support**.
+`master` targets the complete standardized C++29-and-earlier language and library model. The reference implementation is [`spwn02/clang-cxx26`](https://github.com/spwn02/clang-cxx26), development branch `cxx29`, **together with its matching libc++ and C++ module support**.
 
 The current Miracle reference CI configuration pins:
 
 | Component | Verified CI identity |
 | --- | --- |
-| Immutable toolchain snapshot | `cxx26-2026.10.27` |
-| Source revision | `b56ae4e61cf1f46495f0fb08f2b9fc270aad162c` |
-| Linux x86_64 asset | `clang-cxx26-2026.10.27-linux-x86_64` |
+| Immutable toolchain snapshot | `cxx29-2026.12.01.1` |
+| Source revision | `26d881b3f3769abc6b0482ff6bf5b90073355d70` |
+| Linux x86_64 asset | `clang-cxx29-2026.12.01.1-linux-x86_64` |
 | CI CMake version | `4.4.3` |
 
 These values describe the repository's **currently pinned CI snapshot**, not a promise that the mutable toolchain branch or latest published compiler release will always have the same revision. The source of truth for future CI changes is [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
@@ -35,10 +35,10 @@ Use **CMake 4.4+** and Ninja. Install or select the reference compiler and its m
 For a correctly installed reference toolchain, a typical shell setup is:
 
 ```bash
-source /path/to/reference/share/clang-cxx26/activate.sh
+source /path/to/reference/share/clang-cxx29/activate.sh
 
 cmake --preset tests --fresh \
-  -DCMAKE_TOOLCHAIN_FILE="$CXX26_CMAKE_TOOLCHAIN_FILE"
+  -DCMAKE_TOOLCHAIN_FILE="$CXX29_CMAKE_TOOLCHAIN_FILE"
 cmake --build --preset tests
 ctest --preset tests
 ```
@@ -57,7 +57,7 @@ The `gcc` branch is a capability-driven compatibility line and may lag `master`.
 2. Public APIs must not contain repository-relative paths.
 3. Source, FetchContent, and installed-package consumers must all expose the `Miracle::Miracle` CMake target.
 4. New functionality should be broadly useful foundation functionality, not engine-specific policy.
-5. C++26 is the baseline; avoid compatibility fallbacks for older language modes on `master`.
+5. C++29 is the baseline; avoid compatibility fallbacks for older language modes on `master`.
 6. Preserve module boundaries; do not replace them with public header compatibility layers or introduce unapproved API changes.
 
 ## Local build and verification
@@ -95,7 +95,7 @@ When opening a pull request:
 
 ## Style
 
-- Prefer standard C++26 facilities where they make intent clearer.
+- Prefer standard C++29 facilities where they make intent clearer.
 - Keep module interfaces and dependencies narrow.
 - Prefer explicit fallibility, predictable ownership, and stable vocabulary names.
 - Avoid public configuration macros where the build target can express the requirement.

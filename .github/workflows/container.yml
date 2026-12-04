@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   reference-container:
-    name: Clean C++26 Docker build and consumers
+    name: Clean C++29 Docker build and consumers
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:

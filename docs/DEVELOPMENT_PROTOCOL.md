@@ -1,6 +1,6 @@
 # Miracle Development Protocol v1.0
 
-**Project:** Miracle — C++26 Core Library
+**Project:** Miracle — C++29 Core Library
 **Baseline:** v0.5.28, following completion of Phase 5
 **Status:** APPROVED — ACTIVE
 **Approved:** October 16, 2026
@@ -15,7 +15,7 @@ Miracle adopts a **Contract-Driven Development (CDD)** methodology.
 
 The project is developed through close technical collaboration between its human author and an AI architectural partner, with a deliberate separation between **design, implementation, and verification**.
 
-The objective is not merely to produce functioning software. It is to build a coherent, efficient, maintainable C++26 library while developing the author's independent architectural and implementation expertise.
+The objective is not merely to produce functioning software. It is to build a coherent, efficient, maintainable C++29 library while developing the author's independent architectural and implementation expertise.
 
 The central principles are:
 
@@ -50,12 +50,12 @@ The author retains complete ownership of the codebase and may challenge, reject,
 
 The architectural partner is responsible for:
 
-- Researching and explaining relevant C++26 language and compiler capabilities.
+- Researching and explaining relevant C++29 language and compiler capabilities.
 - Exploring architectural alternatives and identifying trade-offs.
 - Challenging questionable abstractions and unnecessary complexity.
 - Drafting Design Contracts and implementation roadmaps.
 - Defining appropriate algorithms, data structures, ownership models, and invariants.
-- Explaining complex mechanisms through diagrams, pseudocode, and illustrative C++26.
+- Explaining complex mechanisms through diagrams, pseudocode, and illustrative C++29.
 - Reviewing implementation changes for correctness, performance, maintainability, and compliance.
 - Assisting with compiler diagnostics, test failures, debugging, and optimization.
 - Identifying gaps between the implementation and the approved specification.
@@ -74,7 +74,7 @@ The partner may provide:
 - Proposed public API declarations.
 - Illustrative internal structure definitions.
 - Algorithmic pseudocode.
-- Focused C++26 examples.
+- Focused C++29 examples.
 - Compiler experiments.
 - Minimal reproductions and debugging examples.
 
@@ -363,7 +363,7 @@ Each milestone identifies the verification requirements before implementation is
 
 ### 8.2 Compiler policy
 
-Experimental C++26 features must be evaluated against an explicitly identified compiler version or reference snapshot.
+Experimental C++29 features must be evaluated against an explicitly identified compiler version or reference snapshot.
 
 Compiler limitations must be distinguished from library defects.
 

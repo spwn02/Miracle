@@ -20,7 +20,7 @@ Miracle does not provide `Nyx::` compatibility aliases.
 
 Miracle is deliberately influenced by Rust's library design, but it is not an attempt to emulate Rust wholesale.
 
-The project takes a selective approach: identify APIs and conventions that make systems code easier to reason about, then express the same underlying idea using the strongest C++26 mechanism available. Sometimes that means a vocabulary alias such as `Option<T>` or `Vec<T>`. Sometimes it means building on a native C++ facility such as `std::expected`. Sometimes the C++ design should differ completely because modules, reflection, RAII, templates, or ranges provide a better fit.
+The project takes a selective approach: identify APIs and conventions that make systems code easier to reason about, then express the same underlying idea using the strongest C++29 mechanism available. Sometimes that means a vocabulary alias such as `Option<T>` or `Vec<T>`. Sometimes it means building on a native C++ facility such as `std::expected`. Sometimes the C++ design should differ completely because modules, reflection, RAII, templates, or ranges provide a better fit.
 
 The guiding rules are:
 
@@ -28,18 +28,18 @@ The guiding rules are:
 2. Prefer thin abstractions over replacement implementations when the standard library already has the required semantics.
 3. Optimize APIs for composition and readable call sites rather than historical C++ convention.
 4. Keep ownership and lifetime behavior unsurprising and RAII-native.
-5. Treat C++26 as the baseline instead of designing around older-language compatibility.
+5. Treat C++29 as the baseline instead of designing around older-language compatibility.
 6. Borrow from Rust only when the idea survives translation into idiomatic modern C++.
 
 This is why Miracle can intentionally look Rust-like in places without trying to become a Rust compatibility layer.
 
 ## Language and toolchain philosophy
 
-`master` targets the complete standardized C++26-and-earlier capability set, not merely the subset implemented by today's compilers or the subset Miracle currently happens to use.
+`master` targets the complete standardized C++29-and-earlier capability set, not merely the subset implemented by today's compilers or the subset Miracle currently happens to use.
 
-Miracle may adopt any standardized facility through C++26 whenever it produces a better design. If the current reference toolchain lacks that facility, the preferred response is to implement or port the missing standard behavior into the toolchain rather than constrain `master` around an incomplete implementation.
+Miracle may adopt any standardized facility through C++29 whenever it produces a better design. If the current reference toolchain lacks that facility, the preferred response is to implement or port the missing standard behavior into the toolchain rather than constrain `master` around an incomplete implementation.
 
-The reference toolchain is developed in [`spwn02/clang-cxx26:cxx26`](https://github.com/spwn02/clang-cxx26/tree/cxx26) together with its matching libc++. The fork is synchronized with LLVM/Clang 22.1.8, and CI pins the immutable `cxx26-2026.10.27` snapshot. GCC compatibility is a deferred implementation concern and may trail `master`.
+The reference toolchain is developed in [`spwn02/clang-cxx26:cxx29`](https://github.com/spwn02/clang-cxx26/tree/cxx29) together with its matching libc++. The fork is synchronized with LLVM/Clang 22.1.8, and CI pins the immutable `cxx29-2026.12.01.1` snapshot. GCC compatibility is a deferred implementation concern and may trail `master`.
 
 The complete branch and compiler policy is defined in [`compiler-support.md`](COMPILER_SUPPORT.md).
 
@@ -91,4 +91,4 @@ Source checkout, FetchContent, and installed-package consumers all receive `Mira
 
 Before 1.0, source and ABI compatibility may change between minor version. Breaking changes should be recorded in `CHANGELOG.md` and accompanied by focused tests.
 
-Compiler compatibility follows a separate rule: `master` defines the C++26-first product, while the non-release-bearing `gcc` compatibility line adapts that design to the capabilities available in GCC/libstdc++. Compatibility work flows from `master` toward `gcc`, not back into the primary architecture.
+Compiler compatibility follows a separate rule: `master` defines the C++29-first product, while the non-release-bearing `gcc` compatibility line adapts that design to the capabilities available in GCC/libstdc++. Compatibility work flows from `master` toward `gcc`, not back into the primary architecture.

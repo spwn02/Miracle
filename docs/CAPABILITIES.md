@@ -1,6 +1,6 @@
 # Build capabilities
 
-Miracle validates its selected C++26 toolchain with executable capability probes. For now it exposes those already-computed results to C++ code without leaking build system macros into the public API.
+Miracle validates its selected C++29 toolchain with executable capability probes. For now it exposes those already-computed results to C++ code without leaking build system macros into the public API.
 
 ## Module surface
 

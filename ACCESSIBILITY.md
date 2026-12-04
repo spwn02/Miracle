@@ -4,7 +4,7 @@ Miracle aims to make its documentation, contribution process, and repository-fac
 
 ## Scope
 
-Miracle is a C++26 library, not a graphical end-user application. This statement concerns maintained documentation, code examples, GitHub templates and contributor workflows. It does not imply that third-party GitHub interfaces, terminal emulators or development tools are controlled by Miracle.
+Miracle is a C++29 library, not a graphical end-user application. This statement concerns maintained documentation, code examples, GitHub templates and contributor workflows. It does not imply that third-party GitHub interfaces, terminal emulators or development tools are controlled by Miracle.
 
 ## Authoring standards
 
@@ -15,7 +15,7 @@ When creating or updating project-maintained material, contributors should:
 - Provide text alternatives for meaningful images and avoid relying exclusively on color, symbols, position or animations to explain information.
 - Keep essential information available in text; do not require access to a screenshot, image, mouse gesture or video to follow instructions.
 - Write command-line instructions that can be copied and executed with keyboard-only tooling, explaining platform/toolchain assumptions.
-- Explain acronyms and specialized C++26/compiler terms where their meaning is not obvious from context.
+- Explain acronyms and specialized C++29/compiler terms where their meaning is not obvious from context.
 - Avoid unnecessary mandatory form fields and allow honest responses such as `Unknown` when a reporter lacks environment details.
 
 These are maintenance goals rather than a claim of independently audited WCAG conformance. No accessibility conformance certification or formal audit has been completed.

@@ -1,6 +1,6 @@
 # Miracle Code of Conduct
 
-Miracle is an open-source C++26 foundation library. Technical rigor and respectful collaboration are both expected in its community.
+Miracle is an open-source C++29 foundation library. Technical rigor and respectful collaboration are both expected in its community.
 
 This document sets the standards for participation in Miracle's GitHub issues, pull requests, reviews, future Discussions, and other spaces explicitly operated on behalf of the project.
 
@@ -14,7 +14,7 @@ We welcome contributors regardless of experience, background, identity, disabili
 
 - Discuss technical decisions with specificity, evidence, and professional restraint. Strong criticism of an implementation is allowed; attacks on its author are not.
 - Be willing to explain assumptions, acknowledge uncertainty, and correct mistakes.
-- Respect different perspectives, including contributors who are new to C++26, modules, or Miracle's experimental reference toolchain.
+- Respect different perspectives, including contributors who are new to C++29, modules, or Miracle's experimental reference toolchain.
 - Make reasonable efforts to communicate accessibly and avoid excluding people through jargon without explanation.
 - Respect others' time, consent, boundaries, and confidential information.
 - Follow the project's [contribution guidelines](CONTRIBUTING.md) and [development protocol](docs/DEVELOPMENT_PROTOCOL.md) where applicable.

@@ -5,7 +5,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 docker="${DOCKER:-docker}"
-image="${IMAGE:-miracle-cxx26:g5}"
+image="${IMAGE:-miracle-cxx29:g5}"
 
 if ! command -v "$docker" >/dev/null 2>&1; then
   echo "ERROR: Docker CLI required for G5 workspace verification" >&2
@@ -19,7 +19,10 @@ cp -R "$repo_root/." "$workspace_root/Miracle/"
 
 uid="$(id -u)"
 gid="$(id -g)"
-test "$uid" -ne 0 || { echo "ERROR: run workspace acceptance as a non-root host user" >&2; exit 2; }
+test "$uid" -ne 0 || {
+  echo "ERROR: run workspace acceptance as a non-root host user" >&2
+  exit 2
+}
 
 mount="type=bind,source=$workspace_root/Miracle,target=/workspace/Miracle"
 
@@ -31,10 +34,10 @@ echo "G5: writable, disposable Docker workspace with matching host UID/GID"
     set -euo pipefail
     test "$(pwd -P)" = /workspace/Miracle
     test "$(id -u)" -ne 0
-    test "$CXX" = "$CXX26_TOOLCHAIN_ROOT/bin/clang++"
-    test -f "$CXX26_CMAKE_TOOLCHAIN_FILE"
+    test "$CXX" = "$CXX29_TOOLCHAIN_ROOT/bin/clang++"
+    test -f "$CXX29_CMAKE_TOOLCHAIN_FILE"
     bash scripts/ci/verify-container.sh --smoke
-    cmake --preset tests --fresh -DCMAKE_TOOLCHAIN_FILE="$CXX26_CMAKE_TOOLCHAIN_FILE"
+    cmake --preset tests --fresh -DCMAKE_TOOLCHAIN_FILE="$CXX29_CMAKE_TOOLCHAIN_FILE"
     test -s build/tests/compile_commands.json
     nvim --headless --clean -c "luafile scripts/ci/verify-nvim-lsp.lua"
     printf "persisted\n" > build/.g5-docker-workspace-marker

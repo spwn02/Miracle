@@ -1,17 +1,17 @@
 # Compiler support
 
-Miracle is intentionally developed against the complete C++26-and-earlier standard model rather than the intersection of features implemented by today's mainstream compilers.
+Miracle is intentionally developed against the complete C++29-and-earlier standard model rather than the intersection of features implemented by today's mainstream compilers.
 
 ## Master contract
 
-`master` represents Miracle as it should exist in a future where the complete C++26 language and standard-library surface, together with every earlier C++ standard facility, is implemented and available.
+`master` represents Miracle as it should exist in a future where the complete C++29 language and standard-library surface, together with every earlier C++ standard facility, is implemented and available.
 
-This is deliberately broader than "the capabilities Miracle currently happens to use." Miracle may adopt any standardized facility through C++26 whenever it improves the design. Missing implementation support is a toolchain problem, not a reason to constrain the architecture of `master`.
+This is deliberately broader than "the capabilities Miracle currently happens to use." Miracle may adopt any standardized facility through C++29 whenever it improves the design. Missing implementation support is a toolchain problem, not a reason to constrain the architecture of `master`.
 
 The consequences are intentional:
 
-- C++26 is the language baseline.
-- Facilities from C++26 and every earlier standard may be used when appropriate.
+- C++29 is the language baseline.
+- Facilities from C++29 and every earlier standard may be used when appropriate.
 - `master` does not carry compatibility layers merely to preserve support for incomplete compiler or standard-library implementations.
 - `master` does not add fallbacks for older C++ language modes.
 - Missing standard facilities may be implemented or ported into the reference toolchain while compiler ecosystems catch up.
@@ -20,11 +20,11 @@ The consequences are intentional:
 
 The question for `master` is:
 
-> What should this library look like when C++26 is fully available?
+> What should this library look like when C++29 is fully available?
 
 not:
 
-> What subset of C++26 can every compiler build today?
+> What subset of C++29 can every compiler build today?
 
 ## Reference toolchain
 
@@ -33,13 +33,13 @@ The reference toolchain is developed in:
 ```text
 compiler:
   https://github.com/spwn02/clang-cxx26
-  branch: cxx26
+  branch: cxx29
 
 standard library:
   the matching libc++ tree from the same fork
 ```
 
-`clang-cxx26` preserves upstream LLVM history and the Bloomberg-originated reflection implementation while broadening the fork into a general C++26 toolchain. The current development line is synchronized with LLVM/Clang 22.1.8.
+`clang-cxx29` preserves upstream LLVM history and the Bloomberg-originated reflection implementation while broadening the fork into a general C++29 toolchain. The current development line is synchronized with LLVM/Clang 22.1.8.
 
 "Reference toolchain" does not mean Miracle is permanently tied to one compiler. It means this is the toolchain against which the complete `master` contract is currently validated.
 
@@ -47,9 +47,9 @@ Other toolchains become eligible for `master` support when they implement the re
 
 The compiler alone is not the reference unit: its matching libc++ headers, binaries, ABI runtime, and C++ module sources/metadata belong to the same validated toolchain build. Deliberately mixing components from unrelated toolchain revisions is unsupported.
 
-The mutable development channel is `clang-cxx26:cxx26`. CI and releases never follow it directly. The currently validated immutable reference is `cxx26-2026.10.27`, built from source revision `b56ae4e61cf1f46495f0fb08f2b9fc270aad162c`.
+The mutable development channel is `clang-cxx26:cxx29`. CI and releases never follow it directly. The currently validated immutable reference is `cxx29-2026.12.01.1`, built from source revision `26d881b3f3769abc6b0482ff6bf5b90073355d70`.
 
-The historical `p2996-2026.08.23.2` snapshot remains immutable provenance for earlier releases, but it is no longer the current reference baseline.
+The earlier `cxx26-2026.10.27` (`b56ae4e61cf1f46495f0fb08f2b9fc270aad162c`) and `p2996-2026.08.23.2` snapshots remain immutable provenance for earlier releases, but are no longer the current reference baseline.
 
 See [`reference-toolchain.md`](REFERENCE_TOOLCHAIN.md) for the complete identity, provenance, selection, component-coherence, and snapshot contract.
 
@@ -176,7 +176,7 @@ No workflow force-pushes, rewrites, or automatically deletes `gcc`. The compatib
 
 ## Capability-driven support
 
-Compiler support is decided by executable capability probes rather than a compiler-version allowlist. Implementation-specific language-mode switches normally belong to the selected toolchain, which must establish the complete C++26 mode before Miracle configures. A target-level driver option may be propagated when a shipped standard-library surface must be enabled consistently for Miracle, CMake's synthetic `std` BMI, and downstream consumers; the current Clang/libc++ reference uses `-fexperimental-library` for that purpose. Such options must not redefine Miracle's public semantics or substitute a missing standardized facility. Vendor checks themselves do not decide whether a toolchain is accepted.
+Compiler support is decided by executable capability probes rather than a compiler-version allowlist. Implementation-specific language-mode switches normally belong to the selected toolchain, which must establish the complete C++29 mode before Miracle configures. A target-level driver option may be propagated when a shipped standard-library surface must be enabled consistently for Miracle, CMake's synthetic `std` BMI, and downstream consumers; the current Clang/libc++ reference uses `-fexperimental-library` for that purpose. Such options must not redefine Miracle's public semantics or substitute a missing standardized facility. Vendor checks themselves do not decide whether a toolchain is accepted.
 
 The current Miracle master revision probes:
 
@@ -195,9 +195,9 @@ stacktrace
 literal_utf8
 ```
 
-The probes compile in one nested CMake build so the `std` module can be reused across checks. Toolchain resolution follows the effective compiler environment: an explicit `MIRACLE_CAPABILITY_TOOLCHAIN_FILE` override first, then `VCPKG_CHAINLOAD_TOOLCHAIN_FILE` for wrapper toolchains such as vcpkg, then the ordinary `CMAKE_TOOLCHAIN_FILE`. Without a toolchain file, the probe project reuses the selected compiler and global C++ flags. This keeps implementation-specific mode selection at the toolchain boundary while testing the same effective C++26 environment as Miracle itself. Every failed target gets its own build log. Configuration also writes a machine-readable `MiracleCapabilities.json` into the Miracle build directory.
+The probes compile in one nested CMake build so the `std` module can be reused across checks. Toolchain resolution follows the effective compiler environment: an explicit `MIRACLE_CAPABILITY_TOOLCHAIN_FILE` override first, then `VCPKG_CHAINLOAD_TOOLCHAIN_FILE` for wrapper toolchains such as vcpkg, then the ordinary `CMAKE_TOOLCHAIN_FILE`. Without a toolchain file, the probe project reuses the selected compiler and global C++ flags. This keeps implementation-specific mode selection at the toolchain boundary while testing the same effective C++29 environment as Miracle itself. Every failed target gets its own build log. Configuration also writes a machine-readable `MiracleCapabilities.json` into the Miracle build directory.
 
-These are the executable requirements of the current source revision, not an exhaustive C++26 conformance suite. `master` continues to target the complete standardized C++26-and-earlier model. When `master` adopts another standardized facility, its corresponding executable capability gate is added here.
+These are the executable requirements of the current source revision, not an exhaustive C++29 conformance suite. `master` continues to target the complete standardized C++29-and-earlier model. When `master` adopts another standardized facility, its corresponding executable capability gate is added here.
  
 
 A compiler version alone must never be treated as proof that the required semantics are present.

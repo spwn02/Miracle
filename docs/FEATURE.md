@@ -773,4 +773,4 @@ CMake script tests independently cover:
 - unavailable capabilities;
 - sanitized identifier collisions.
 
-The reference C++26 toolchain remains the authoritative module/annotation test lane. Portable standalone validation can exercise the standard compile-time core without changing the production module sources.
+The reference C++29 toolchain remains the authoritative module/annotation test lane. Portable standalone validation can exercise the standard compile-time core without changing the production module sources.

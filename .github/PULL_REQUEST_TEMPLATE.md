@@ -35,7 +35,7 @@ For vulnerabilities, stop: see SECURITY.md and use private reporting instead.
 
 | Check | Result | Toolchain / command / evidence |
 | --- | --- | --- |
-| Reference C++26 build | Not run | |
+| Reference C++29 build | Not run | |
 | Relevant Switch tests / examples | Not run | |
 | Release build | Not run | |
 | CMake consumer modes, if affected | Not applicable | |

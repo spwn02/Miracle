@@ -1,6 +1,6 @@
 # Miracle
 
-Miracle is a C++26 foundation library for projects that want modern language facilities without rebuilding the same low-level infrastructure in every codebase.
+Miracle is a C++29 foundation library for projects that want modern language facilities without rebuilding the same low-level infrastructure in every codebase.
 
 It is intentionally small at the dependency boundary and currently provides the foundations extracted from [Nyx Engine](https://github.com/spwn02/Nyx.git): result/error handling, common types, filesystem helpers, reflection/meta utilities, bitflags, debug formatting, profiling, memory primitives, concepts, and compile-time build facts.
 
@@ -12,21 +12,21 @@ It is intentionally small at the dependency boundary and currently provides the 
 
 Miracle is written in C++, but its API philosophy is strongly influenced by Rust.
 
-The goal is not to disguise C++ as Rust, reproduce Rust's ownership model, or mechanically port Rust's standard library. Instead, Miracle tries to bring some of the qualities that make Rust libraries pleasant to compose into modern C++26: explicit fallibility, strong vocabulary types, predictable resource ownership, small APIs, expressive naming, and useful behavior encoded in types rather than macros or hidden global policy.
+The goal is not to disguise C++ as Rust, reproduce Rust's ownership model, or mechanically port Rust's standard library. Instead, Miracle tries to bring some of the qualities that make Rust libraries pleasant to compose into modern C++29: explicit fallibility, strong vocabulary types, predictable resource ownership, small APIs, expressive naming, and useful behavior encoded in types rather than macros or hidden global policy.
 
 A few principles guide the library:
 
 - **Prefer explicit failure over exceptional control flow.** Operations that can reasonably fail should generally make that visible in their return type.
 - **Use the standard library as machinery, not necessarily as the final vocabulary.** When C++ already has the right primitive, Miracle prefers a thin alias or composition over rebuilding it.
-- **Adopt good ideas regardless of language.** Rust is a major influence, but Miracle is still designed around C++26 modules, reflection, ranges, `std::expected`, RAII, and the rest of the modern C++ model.
+- **Adopt good ideas regardless of language.** Rust is a major influence, but Miracle is still designed around C++29 modules, reflection, ranges, `std::expected`, RAII, and the rest of the modern C++ model.
 - **Keep the happy path compact.** Error handling and resource management should add correctness without drowning ordinary code in ceremony.
-- **Stay C++26-first.** Miracle does not carry a backwards-compatibility layer for older language modes when a modern facility expresses the design better.
+- **Stay C++29-first.** Miracle does not carry a backwards-compatibility layer for older language modes when a modern facility expresses the design better.
 
-In short, Miracle asks: *what would a modern C++ foundation library look like if it learned aggressively from Rust, while still embracing what C++26 is uniquely good at?* Miracle took the best of two worlds, and united them with an extremely simple API.
+In short, Miracle asks: *what would a modern C++ foundation library look like if it learned aggressively from Rust, while still embracing what C++29 is uniquely good at?* Miracle took the best of two worlds, and united them with an extremely simple API.
 
 ## Rust influence and credits
 
-Several parts of Miracle deliberately borrow vocabulary or API ideas from the Rust ecosystem. These are inspirations rather than ports; the implementations are built on C++26 and the C++ standard library.
+Several parts of Miracle deliberately borrow vocabulary or API ideas from the Rust ecosystem. These are inspirations rather than ports; the implementations are built on C++29 and the C++ standard library.
 
 - **`Result<T>` and `Error`** are inspired by Rust's `Result<T, E>` model and especially the application-oriented ergonomics of [`anyhow::Result<T>`](https://docs.rs/anyhow/latest/anyhow/type.Result.html). Miracle spells the common case as `Result<T>` and fixes the error side to `Miracle::Error`, implemented with `std::expected<T, Error>`.
 - **`bail`** follows the same intent and vocabulary as `anyhow::bail!`: make an early error return concise. Miracle expresses that idea as C++ rather than a macro.
@@ -40,12 +40,12 @@ More Rust-inspired APIs may appear over time where the model translates cleanly 
 
 Miracle currently targets:
 
-- the complete C++26-and-earlier language and standard-library model
+- the complete C++29-and-earlier language and standard-library model
 - CMake 4.4 or newer
 - Ninja
-- [`spwn02/clang-cxx26:cxx26`](https://github.com/spwn02/clang-cxx26/tree/cxx26) and its matching libc++ as the reference implementation, pinned in CI to the immutable `cxx26-2026.10.27` snapshot.
+- [`spwn02/clang-cxx26:cxx29`](https://github.com/spwn02/clang-cxx26/tree/cxx29) and its matching libc++ as the reference implementation, pinned in CI to the immutable `cxx29-2026.12.01.1` snapshot.
 
-`master` is intentionally free to adopt any standardized facility through C++26 as soon as it improves the design, even when mainstream compiler/library implementations have not caught up yet. GCC compatibility is developed separately and may trail `master`.
+`master` is intentionally free to adopt any standardized facility through C++29 as soon as it improves the design, even when mainstream compiler/library implementations have not caught up yet. GCC compatibility is developed separately and may trail `master`.
 
 See [`docs/compiler-support.md`](docs/COMPILER_SUPPORT.md) for the compiler, branch, compatibility, and release policy.
 
@@ -175,7 +175,7 @@ Browse [The Miracle Book](https://spwn02.github.io/Miracle/) (with a Rust Book-s
 
 See [`docs/architecture.md`](docs/ARCHITECTURE.md) for the product boundary and dependency rules.
 
-See [`docs/compiler-support.md`](docs/COMPILER_SUPPORT.md) for the C++26 reference-toolchain and deferred GCC compatibility contract.
+See [`docs/compiler-support.md`](docs/COMPILER_SUPPORT.md) for the C++29 reference-toolchain and deferred GCC compatibility contract.
 
 See [`docs/reference-toolchain.md`](docs/REFERENCE_TOOLCHAIN.md) for the reference Clang/libc++ identity, provenance, component-coherence rules, and future snapshot model.
 
@@ -191,14 +191,14 @@ The root [`Makefile`](Makefile) is a thin interface over the existing **CMake pr
 
 ```sh
 make help
-make docker-verify NO_CACHE=1   # No host C++26 compiler required
+make docker-verify NO_CACHE=1   # No host C++29 compiler required
 ```
 
-With the reference compiler already activated (`CXX26_CMAKE_TOOLCHAIN_FILE` set), use `make verify` for a fresh local test build, or `make PRESET=release configure` then `make PRESET=release build`. The [G5 operating plan](docs/infrastructure/G5-OPERATING-PLAN.md) documents target options and command behavior.
+With the reference compiler already activated (`CXX29_CMAKE_TOOLCHAIN_FILE` set), use `make verify` for a fresh local test build, or `make PRESET=release configure` then `make PRESET=release build`. The [G5 operating plan](docs/infrastructure/G5-OPERATING-PLAN.md) documents target options and command behavior.
 
-## Reference C++26 Docker environment
+## Reference C++29 Docker environment
 
-Miracle uses a single [root Dockerfile](Dockerfile) with the same coherent `clang-cxx26`/libc++ snapshot as reference CI, CMake 4.4.3, Ninja, clangd and Neovim. The maintained development workflow is **standard Docker**, not Dev Containers or Codespaces.
+Miracle uses a single [root Dockerfile](Dockerfile) with the same coherent `clang-cxx29`/libc++ snapshot as reference CI, CMake 4.4.3, Ninja, clangd and Neovim. The maintained development workflow is **standard Docker**, not Dev Containers or Codespaces.
 
 ```sh
 make docker-build

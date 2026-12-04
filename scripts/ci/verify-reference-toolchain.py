@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Verify the immutable clang-cxx26 snapshot manifest and installed layout.
+"""Verify the immutable clang-cxx29 snapshot manifest and installed layout.
 
-This verifies identity/packaging, not language correctness. C++26 modules
+This verifies identity/packaging, not language correctness. C++29-mode modules
 and reflection are validated by the real source/consumer builds.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,11 +20,11 @@ def validate(manifest: dict, snapshot: str, revision: str) -> None:
         ("snapshot",): snapshot,
         ("source", "revision"): revision,
         ("source", "repository"): "https://github.com/spwn02/clang-cxx26",
-        ("source", "branch"): "cxx26",
-        ("compiler", "name"): "clang-cxx26",
+        ("source", "branch"): "cxx29",
+        ("compiler", "name"): "clang-cxx29",
         ("platform", "os"): "linux",
         ("platform", "architecture"): "x86_64",
-        ("cmake", "toolchainFile"): "share/clang-cxx26/toolchain.cmake",
+        ("cmake", "toolchainFile"): "share/clang-cxx29/toolchain.cmake",
     }
     for path, wanted in expected.items():
         value = manifest
@@ -34,16 +35,21 @@ def validate(manifest: dict, snapshot: str, revision: str) -> None:
         if value != wanted:
             raise ValueError(f"unexpected {'.'.join(path)}: {value!r} != {wanted!r}")
     version = manifest.get("cmake", {}).get("minimumConsumerVersion")
-    if not isinstance(version, str) or tuple(int(s) for s in version.split(".")[:2]) < (4, 4):
+    if not isinstance(version, str) or tuple(int(s) for s in version.split(".")[:2]) < (
+        4,
+        4,
+    ):
         raise ValueError("CMake toolchain minimum consumer version must be >=4.4")
 
 
 def validate_installation(root: Path) -> None:
     required = (
-        "bin/clang", "bin/clang++", "bin/clangd",
-        "share/clang-cxx26/toolchain.cmake",
-        "share/clang-cxx26/activate.sh",
-        "share/clang-cxx26/manifest.json",
+        "bin/clang",
+        "bin/clang++",
+        "bin/clangd",
+        "share/clang-cxx29/toolchain.cmake",
+        "share/clang-cxx29/activate.sh",
+        "share/clang-cxx29/manifest.json",
     )
     for path in required:
         if not (root / path).is_file():
@@ -67,7 +73,9 @@ def main() -> int:
     except (OSError, ValueError, json.JSONDecodeError) as err:
         print(f"ERROR: toolchain provenance validation failed: {err}", file=sys.stderr)
         return 1
-    print(f"PASS: {args.snapshot} identity, revision and coherent installation metadata")
+    print(
+        f"PASS: {args.snapshot} identity, revision and coherent installation metadata"
+    )
     return 0
 
 

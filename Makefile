@@ -3,9 +3,9 @@
 SHELL := /bin/sh
 
 PRESET ?= tests
-TOOLCHAIN ?= $(CXX26_CMAKE_TOOLCHAIN_FILE)
+TOOLCHAIN ?= $(CXX29_CMAKE_TOOLCHAIN_FILE)
 JOBS ?= 2
-IMAGE ?= miracle-cxx26:g5
+IMAGE ?= miracle-cxx29:g5
 DOCKER ?= docker
 NO_CACHE ?= 0
 
@@ -34,12 +34,12 @@ help: ## Show the developer commands
 	  '  make docs                                  Build and verify mdBook' \
 	  '  make docs-serve                            Serve mdBook locally' \
 	  '' \
-	  'Settings: PRESET=tests, JOBS=2, IMAGE=miracle-cxx26:g5, TOOLCHAIN=<path>, NO_CACHE=0' \
+	  'Settings: PRESET=tests, JOBS=2, IMAGE=miracle-cxx29:g5, TOOLCHAIN=<path>, NO_CACHE=0' \
 	  'Activate the pinned toolchain first, or set TOOLCHAIN to its toolchain.cmake.' \
 	  'No reference toolchain installed? Use: make docker-verify'
 
-configure: ## Configure explicitly with coherent pinned C++26 toolchain
-	@test -n "$(TOOLCHAIN)" || { printf '%s\n' 'ERROR: reference toolchain not selected. Source share/clang-cxx26/activate.sh or pass TOOLCHAIN=/path/to/toolchain.cmake; otherwise use make docker-verify.' >&2; exit 2; }
+configure: ## Configure explicitly with coherent pinned C++29 toolchain
+	@test -n "$(TOOLCHAIN)" || { printf '%s\n' 'ERROR: reference toolchain not selected. Source share/clang-cxx29/activate.sh or pass TOOLCHAIN=/path/to/toolchain.cmake; otherwise use make docker-verify.' >&2; exit 2; }
 	@test -f "$(TOOLCHAIN)" || { printf 'ERROR: missing reference toolchain file: %s\n' '$(TOOLCHAIN)' >&2; exit 2; }
 	@python3 scripts/ci/check-build-cache.py --expected-root "$(CURDIR)" --preset "$(PRESET)"
 	cmake --preset "$(PRESET)" --fresh -DCMAKE_TOOLCHAIN_FILE="$(TOOLCHAIN)"
@@ -70,7 +70,7 @@ docker-smoke: ## Run toolchain smoke test without compiling Miracle
 	  --mount 'type=bind,source=$(CURDIR),target=/miracle-source,readonly' \
 	  "$(IMAGE)" bash -c 'set -eu; mkdir -p /tmp/miracle; cp -R /miracle-source/. /tmp/miracle/; cd /tmp/miracle; bash scripts/ci/verify-container.sh --smoke'
 
-docker-test: ## Run C++26 tests and all 3 consumer modes inside the G5 image
+docker-test: ## Run C++29 tests and all 3 consumer modes inside the G5 image
 	$(DOCKER) run --rm --platform linux/amd64 \
 	  --mount 'type=bind,source=$(CURDIR),target=/miracle-source,readonly' \
 	  "$(IMAGE)" bash -c 'set -eu; mkdir -p /tmp/miracle; cp -R /miracle-source/. /tmp/miracle/; cd /tmp/miracle; bash scripts/ci/verify-container.sh'

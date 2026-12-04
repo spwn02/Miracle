@@ -29,6 +29,7 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ### Changed
 
+- Moved the language baseline to C++29 (work in progress) and promoted the immutable reference-toolchain baseline to `cxx29-2026.12.01.1` (`26d881b3f3769abc6b0482ff6bf5b90073355d70`). Toolchain variables are now `CXX29_*`; CMake language level stays `26`, which the toolchain retargets at `-std=c++29`.
 - Miracle-authored hard errors in Feature (`FEA001-012`) and Iter (`ITR001-007`) are now Format-authored `error[CODE]: summary` messages with context and type fields; wording is unchanged. `Miracle.Iter` and `Miracle.Feature` now import `Miracle.Format`. See `docs/FORMAT.md`.
 - `format::Message::append(integer)` rejects integers wider than 64 bits (would have been truncated); `Message` rejects a type-level capacity that would wrap `Capacity + 1`.
 - Format literal overloads (`Message`, `Fragment`, `Code`, section methods) read a `char[N]` as C text: content ends at the first NUL and never exceeds `N - 1` bytes (INV-REC-CAP-003); exact byte arrays use `fragment(std::array<char, N>)`.

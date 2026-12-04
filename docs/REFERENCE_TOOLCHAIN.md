@@ -1,6 +1,6 @@
 # Reference toolchain
 
-This document defines the source-level identity and ownership contract of the C++26 reference toolchain used by this project.
+This document defines the source-level identity and ownership contract of the C++29 reference toolchain used by this project.
 
 Immutable binary snapshots, checksums, manifests, and CI distribution are implemented. This document defines the coherence and provenance contract those artifacts must preserve.
 
@@ -13,14 +13,14 @@ repository:
   https://github.com/spwn02/clang-cxx26
 
 development branch:
-  cxx26
+  cxx29
 ```
 
-The repository is an experimental LLVM fork with a broad C++26 scope. It preserves upstream LLVM history and the Bloomberg-originated reflection implementation; that provenance does not imply Bloomberg endorsement of the fork.
+The repository is an experimental LLVM fork with a broad C++29 scope. It preserves upstream LLVM history and the Bloomberg-originated reflection implementation; that provenance does not imply Bloomberg endorsement of the fork.
 
-The current development line is synchronized with LLVM/Clang 22.1.8 and continues to expand compiler, libc++, modules, and reflection support for real-world C++26 workloads.
+The current development line is synchronized with LLVM/Clang 22.1.8 and continues to expand compiler, libc++, modules, and reflection support for real-world C++29 workloads.
 
-The `cxx26` branch is a mutable development channel. It is not, by itself, an immutable release or CI dependency.
+The `cxx29` branch is a mutable development channel. It is not, by itself, an immutable release or CI dependency.
 
 ## One toolchain unit
 
@@ -47,16 +47,16 @@ Do not intentionally combine, for example:
 - the reference Clang frontend with unrelated system libstdc++;
 - libc++ headers from one fork revision with libc++ binaries from another;
 - module sources from one libc++ installation with headers from another;
-- a reference compiler snapshot with arbitrary newer `cxx26` runtime components.
+- a reference compiler snapshot with arbitrary newer `cxx29` runtime components.
 
-C++ modules, reflection intrinsics, library feature macros, ABI configuration, and in-progress C++26 facilities make such mixes especially fragile.
+C++ modules, reflection intrinsics, library feature macros, ABI configuration, and in-progress C++29 facilities make such mixes especially fragile.
 
 ## Standard model
 
 The reference fork exists to implement the `master` contract:
 
 ```text
-complete standardized C++26
+complete standardized C++29
 +
 all standardized facilities from earlier C++ revisions
 ```
@@ -69,7 +69,7 @@ When `master` needs a standardized feature that the fork does not yet provide, t
 standardized feature needed by master
               |
               v
-implement / port / stabilize it in clang-cxx26 or its libc++
+implement / port / stabilize it in clang-cxx29 or its libc++
               |
               v
 validate the toolchain
@@ -104,9 +104,9 @@ A usable reference installation must provide everything necessary for CMake's na
 import std;
 ```
 
-for C++26 mode, including the matching libc++ module sources/metadata expected by the compiler installation.
+for C++29 mode, including the matching libc++ module sources/metadata expected by the compiler installation.
 
-A compiler that supports the required reflection syntax but lacks the required C++26 standard-library surface is not a complete reference toolchain.
+A compiler that supports the required reflection syntax but lacks the required C++29 standard-library surface is not a complete reference toolchain.
 
 Likewise, a library implementation with the required headers but an incompatible compiler frontend is not sufficient.
 
@@ -127,34 +127,34 @@ The toolchain must be selected before the top-level CMake `project()` enables C+
 For local development this may be done through environment selection:
 
 ```bash
-source /path/to/reference/share/clang-cxx26/activate.sh
+source /path/to/reference/share/clang-cxx29/activate.sh
 cmake --preset tests --fresh \
-  -DCMAKE_TOOLCHAIN_FILE="$CXX26_CMAKE_TOOLCHAIN_FILE"
+  -DCMAKE_TOOLCHAIN_FILE="$CXX29_CMAKE_TOOLCHAIN_FILE"
 ```
 
 or through a developer-owned `CMakeUserPresets.json` / CMake toolchain file.
 
 Checked-in project presets remain machine-independent.
 
-CI selects an immutable binary snapshot and verifies its manifest and checksums before use. Local development may still select an explicitly built `cxx26` toolchain.
+CI selects an immutable binary snapshot and verifies its manifest and checksums before use. Local development may still select an explicitly built `cxx29` toolchain.
 
 ## Source channel versus snapshots
 
 Two identities must remain distinct:
 
 ```text
-cxx26
+cxx29
   mutable development branch (not an immutable build input)
 
-cxx26-2026.10.27
-  immutable reference snapshot pinned by Miracle CI as of 2026-10-27
+cxx29-2026.12.01.1
+  immutable reference snapshot pinned by Miracle CI as of 2026-12-01
 ```
 
 The pinned reference version is defined by `.github/workflows/ci.yml`; documentation describing it must be reconciled whenever that workflow changes. A newer snapshot published by the compiler project is not automatically Miracle's validated baseline.
 
-The historical `p2996-2026.08.23.2` snapshot predates the `clang-cxx26` rebrand and remains immutable provenance for releases that recorded it. It has been superseded as the current validation baseline, not renamed or rewritten.
+The `cxx26-2026.10.27` snapshot and the earlier `p2996-2026.08.23.2` snapshot (which predates the `clang-cxx26` rebrand) remain immutable provenance for releases that recorded them. They have been superseded as the current validation baseline, not renamed or rewritten.
 
-Current snapshots use the `cxx26-YYYY.MM.DD[.N]` identity established by the toolchain packager. Published snapshot identifiers remain immutable.
+Current snapshots use the `cxx29-YYYY.MM.DD[.N]` identity established by the toolchain packager. Published snapshot identifiers remain immutable.
 
 The snapshot rules are:
 
@@ -163,15 +163,15 @@ The snapshot rules are:
 3. Rebuilding different bytes requires a new snapshot identifier.
 4. Snapshot metadata records the source commit.
 5. Snapshot metadata records artifact checksums.
-6. CI and released library versions pin snapshots, never the moving `cxx26` branch.
+6. CI and released library versions pin snapshots, never the moving `cxx29` branch.
 7. The development branch remains free to advance independently after a snapshot is published.
 
-The reference snapshot pinned by Miracle CI as of 2026-10-27 is:
+The reference snapshot pinned by Miracle CI as of 2026-12-01 is:
 
 ```text
-snapshot: cxx26-2026.10.27
-source revision: b56ae4e61cf1f46495f0fb08f2b9fc270aad162c
-asset: clang-cxx26-2026.10.27-linux-x86_64
+snapshot: cxx29-2026.12.01.1
+source revision: 26d881b3f3769abc6b0482ff6bf5b90073355d70
+asset: clang-cxx29-2026.12.01.1-linux-x86_64
 ```
 
 Miracle's reference CI verifies the corresponding published asset's checksums and manifest, including its source revision, before compiling. This statement concerns the snapshot actually selected by Miracle, rather than all snapshots available from the compiler's release channel.
@@ -194,7 +194,7 @@ Additional hosts and targets may be added once the reference toolchain and proje
 A new reference snapshot should move through this validation direction:
 
 ```text
-clang-cxx26 / libc++ candidate
+clang-cxx29 / libc++ candidate
           |
           v
 compiler + libc++ regression tests
@@ -227,15 +227,15 @@ Official Miracle and Switch releases are built from `master`.
 
 Release workflows verify that the tag resolves to `master` history and attach deterministic `release-metadata.json`. The metadata records the exact project source commit together with the immutable validated reference snapshot, its source revision, and artifact identity.
 
-For the reference snapshot pinned by Miracle's CI configuration on 2026-10-27:
+For the reference snapshot pinned by Miracle's CI configuration on 2026-12-01:
 
 ```text
 Miracle reference/release provenance
   source branch:        master
   reference repository: spwn02/clang-cxx26
-  development branch:   cxx26
-  reference snapshot:   cxx26-2026.10.27
-  toolchain revision:   b56ae4e61cf1f46495f0fb08f2b9fc270aad162c
+  development branch:   cxx29
+  reference snapshot:   cxx29-2026.12.01.1
+  toolchain revision:   26d881b3f3769abc6b0482ff6bf5b90073355d70
 ```
 
 Individual GitHub Releases retain their own validated provenance in `release-metadata.json`; historical releases must not be retroactively described as built using the newest CI snapshot. Switch releases similarly retain their own release-specific reference metadata.
@@ -252,13 +252,13 @@ The projects distribute module source and CMake module metadata. A consumer's se
 
 ## Status language
 
-The reference fork is experimental relative to upstream Clang and the finalized implementation state of C++26.
+The reference fork is experimental relative to upstream Clang and the finalized implementation state of C++29.
 
 That does not mean the project should describe it as disposable prototype infrastructure.
 
 The intended description is:
 
-> An actively maintained experimental LLVM/Clang C++26 fork focused on standards coverage, stability, and real-world reflection-heavy applications.
+> An actively maintained experimental LLVM/Clang C++29 fork focused on standards coverage, stability, and real-world reflection-heavy applications.
 
 Miracle, Switch, and Nyx use it for serious development and regression validation.
 

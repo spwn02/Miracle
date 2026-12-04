@@ -6,7 +6,7 @@ local function run()
   local root = assert(vim.uv.cwd(), "missing workspace directory")
   local target = root .. "/src/private/Error.cpp"
   local compile_db = root .. "/build/tests/compile_commands.json"
-  local compiler = assert(os.getenv("CXX26_TOOLCHAIN_ROOT"), "reference toolchain is not selected")
+  local compiler = assert(os.getenv("CXX29_TOOLCHAIN_ROOT"), "reference toolchain is not selected")
     .. "/bin/clang++"
 
   assert(vim.fn.filereadable(compile_db) == 1, "configure the 'tests' preset first")
@@ -26,7 +26,7 @@ local function run()
   end
   assert(matching, "Miracle's source file has no CMake compilation database entry")
   local command = matching.command or table.concat(matching.arguments or {}, " ")
-  assert(command:find(compiler, 1, true), "compilation database did not select pinned C++26 clang++")
+  assert(command:find(compiler, 1, true), "compilation database did not select pinned C++29 clang++")
 
   vim.cmd.edit(vim.fn.fnameescape(target))
   local bufnr = vim.api.nvim_get_current_buf()

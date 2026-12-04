@@ -2,7 +2,7 @@
 """Verify byte-level preservation of Miracle's imported frozen contracts.
 
 Only historical source identity is checked. This is NOT a test of current
-implementation conformance, approval provenance, or C++26 security coverage.
+implementation conformance, approval provenance, or C++29 security coverage.
 """
 from __future__ import annotations
 

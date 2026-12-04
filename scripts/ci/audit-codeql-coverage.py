@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Compare a GitHub CodeQL analyzed-files CSV with Miracle's tracked C++ sources.
 
-This checks file-level extraction evidence, not semantic support for C++26.
+This checks file-level extraction evidence, not semantic support for C++29.
 It makes no network calls and does not modify CodeQL or GitHub security settings.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,7 +17,10 @@ import sys
 EXTENSIONS = {".cppm", ".cpp"}
 ROOTS = ("src/", "tests/", "examples/", "benchmarks/")
 REQUIRED = {
-    "Configuration", "Language", "File Path", "Successfully Extracted",
+    "Configuration",
+    "Language",
+    "File Path",
+    "Successfully Extracted",
     "Failure Reason",
 }
 
@@ -25,11 +29,10 @@ def tracked_sources(repo: Path) -> list[str]:
     output = subprocess.check_output(
         ["git", "-C", str(repo), "ls-files", "-z"], text=False
     )
-    paths = [
-        path.decode("utf-8") for path in output.split(b"\0") if path
-    ]
+    paths = [path.decode("utf-8") for path in output.split(b"\0") if path]
     return sorted(
-        path for path in paths
+        path
+        for path in paths
         if path.startswith(ROOTS) and Path(path).suffix in EXTENSIONS
     )
 
@@ -39,7 +42,8 @@ def match_path(raw: str, inventory: set[str]) -> str | None:
     # or absolute runner workspaces. Match full repository paths, not basenames.
     value = raw.replace("\\", "/").rstrip("/")
     matches = [
-        candidate for candidate in inventory
+        candidate
+        for candidate in inventory
         if value == candidate or value.endswith("/" + candidate)
     ]
     if len(matches) > 1:
@@ -78,14 +82,16 @@ def evaluate(inventory: list[str], rows: list[dict[str, str]]) -> dict:
         return {
             "tracked": len(paths),
             "extracted": sum(extracted.get(path) is True for path in paths),
-            "unextracted": sorted(path for path in paths if extracted.get(path) is False),
+            "unextracted": sorted(
+                path for path in paths if extracted.get(path) is False
+            ),
             "notReported": sorted(path for path in paths if path not in extracted),
         }
 
     return {
         "schemaVersion": 1,
         "reportKind": "file-extraction-only",
-        "semanticCxx26ModulesVerified": False,
+        "semanticCxx29ModulesVerified": False,
         "configuration": "/language:c-cpp",
         "cppCsvRows": cpp_rows,
         "trackedCppFiles": len(inventory),
@@ -115,10 +121,13 @@ def self_test() -> None:
         "src/public/meta/Reflect.cppm",
     ]
     rows = [
-        {"Configuration": "/language:c-cpp", "Language": "C++",
-         "File Path": f"/home/runner/work/Miracle/Miracle/{path}",
-         "Successfully Extracted": str(index == 0).lower(),
-         "Failure Reason": ""}
+        {
+            "Configuration": "/language:c-cpp",
+            "Language": "C++",
+            "File Path": f"/home/runner/work/Miracle/Miracle/{path}",
+            "Successfully Extracted": str(index == 0).lower(),
+            "Failure Reason": "",
+        }
         for index, path in enumerate(files)
     ]
     report = evaluate(files, rows)
@@ -127,7 +136,7 @@ def self_test() -> None:
     assert report["moduleInterfaces"]["tracked"] == 2
     assert report["moduleInterfaces"]["extracted"] == 0
     assert len(report["moduleInterfaces"]["unextracted"]) == 2
-    assert report["semanticCxx26ModulesVerified"] is False
+    assert report["semanticCxx29ModulesVerified"] is False
     assert match_path("Different.cppm", set(files)) is None
     assert match_path("src/public/Miracle.cppm", set(files)) == files[1]
     assert evaluate(files, rows[:-1])["moduleInterfaces"]["notReported"] == [files[2]]
@@ -148,11 +157,16 @@ def self_test() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", type=Path, help="GitHub Tool Status analyzed-files CSV")
+    parser.add_argument(
+        "--csv", type=Path, help="GitHub Tool Status analyzed-files CSV"
+    )
     parser.add_argument("--repo", type=Path, default=Path("."))
     parser.add_argument("--output", type=Path, help="Write structured JSON audit")
-    parser.add_argument("--require-modules", action="store_true",
-                        help="Return nonzero if modules are not all extracted")
+    parser.add_argument(
+        "--require-modules",
+        action="store_true",
+        help="Return nonzero if modules are not all extracted",
+    )
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
 
@@ -177,12 +191,11 @@ def main() -> int:
     print(serialized, end="")
     module = report["moduleInterfaces"]
     if args.require_modules and (
-        module["extracted"] != module["tracked"] or
-        report["unmatchedCppCsvPaths"] or
-        report["conventionalCxx"]["notReported"]
+        module["extracted"] != module["tracked"]
+        or report["unmatchedCppCsvPaths"]
+        or report["conventionalCxx"]["notReported"]
     ):
-        print("ERROR: requested complete extraction not established",
-              file=sys.stderr)
+        print("ERROR: requested complete extraction not established", file=sys.stderr)
         return 2
     return 0
 

@@ -1,6 +1,6 @@
 [book]
 title = "The Miracle Book"
-description = "Guide, reference, architecture, and governance for the Miracle C++26 foundation library"
+description = "Guide, reference, architecture, and governance for the Miracle C++29 foundation library"
 authors = ["Miracle contributors"]
 language = "en"
 src = "docs"

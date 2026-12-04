@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 4.4 FATAL_ERROR)
 
+# CMake has no level 29: the reference toolchain retargets level 26 at
+# -std=c++29.
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -16,7 +18,7 @@ endif()
 project(
   Miracle
   VERSION 0.6.0
-  DESCRIPTION "A modern C++26 foundation library."
+  DESCRIPTION "A modern C++29 foundation library."
   LANGUAGES CXX)
 
 include(GNUInstallDirs)

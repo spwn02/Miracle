@@ -1,8 +1,8 @@
 # Miracle documentation
 
-**Miracle** is a C++26 foundation library for reusable, explicit and composable low-level facilities. Its interfaces draw on Rust's library ergonomics while retaining C++26 modules, standard-library integration and modern C++ ownership semantics.
+**Miracle** is a C++29 foundation library for reusable, explicit and composable low-level facilities. Its interfaces draw on Rust's library ergonomics while retaining C++29 modules, standard-library integration and modern C++ ownership semantics.
 
-> **Status: pre-1.0.** The library and its API may change before 1.0. The [`master` branch](https://github.com/spwn02/Miracle/tree/master) targets the project's pinned C++26 reference toolchain; GCC support is maintained separately.
+> **Status: pre-1.0.** The library and its API may change before 1.0. The [`master` branch](https://github.com/spwn02/Miracle/tree/master) targets the project's pinned C++29 reference toolchain; GCC support is maintained separately.
 
 This site is **generated from the canonical [`docs/` directory](https://github.com/spwn02/Miracle/tree/master/docs)**. The authoritative technical contracts, test evidence, and source remain in the Git repository; the website is a read-only presentation of those files, not another place where they are edited.
 
@@ -10,7 +10,7 @@ This site is **generated from the canonical [`docs/` directory](https://github.c
 
 Use the [README quickstart and build instructions](https://github.com/spwn02/Miracle#quick-start) to import `Miracle` and build the library with CMake. For development, start with:
 
-- [Compiler support](COMPILER_SUPPORT.md): the C++26-first `master` policy and GCC compatibility scope.
+- [Compiler support](COMPILER_SUPPORT.md): the C++29-first `master` policy and GCC compatibility scope.
 - [Reference toolchain](REFERENCE_TOOLCHAIN.md): immutable snapshot identity, component coherence and provenance.
 - [Build capabilities](CAPABILITIES.md): the compile-time capability vocabulary.
 
@@ -30,7 +30,7 @@ These are **maintained prose and usage documentation**, not automatically extrac
 | Compile-time strings | [Static string](STATIC_STRING.md) |
 | Build-time configuration | [Feature engine](FEATURE.md) |
 
-Documentation does not imply that every proposed or experimental C++26 compiler facility is supported on mainstream toolchains. Refer to the reference compiler requirements and actual CI evidence before relying on a feature.
+Documentation does not imply that every proposed or experimental C++29 compiler facility is supported on mainstream toolchains. Refer to the reference compiler requirements and actual CI evidence before relying on a feature.
 
 ## Architecture and development
 

@@ -352,7 +352,7 @@ auto main() -> int {
     "# CMake 4.5 made import std generally available and no longer reports it through\n"
     "# CMAKE_CXX_COMPILER_IMPORT_STD; the capability probes themselves then decide.\n"
     "if(CMAKE_VERSION VERSION_LESS 4.5 AND NOT 26 IN_LIST CMAKE_CXX_COMPILER_IMPORT_STD)\n"
-    "  message(FATAL_ERROR \"C++26 import std is unavailable\")\n"
+    "  message(FATAL_ERROR \"C++29-mode import std is unavailable\")\n"
     "endif()\n"
     "\n"
     "function(miracle_add_capability name)\n"
@@ -402,7 +402,7 @@ auto main() -> int {
   if(NOT configure_result EQUAL 0)
     message(
       FATAL_ERROR
-        "Miracle could not configure its C++26 capability probe project.\n"
+        "Miracle could not configure its C++29 capability probe project.\n"
         "Compiler: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\n"
         "Log: ${capability_root}/configure.log")
   endif()
@@ -480,9 +480,9 @@ auto main() -> int {
       APPEND
       failure_message
       "\n"
-      "Miracle master targets the complete standardized C++26-and-earlier "
+      "Miracle master targets the complete standardized C++29-and-earlier "
       "model. These probes are the executable requirements of the current "
-      "source revision; they are not an exhaustive C++26 conformance suite.\n"
+      "source revision; they are not an exhaustive C++29 conformance suite.\n"
       "Capability report: "
       "${CMAKE_CURRENT_BINARY_DIR}/MiracleCapabilities.json")
 

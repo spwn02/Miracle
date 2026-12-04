@@ -22,7 +22,7 @@ body:
     id: proposed-behavior
     attributes:
       label: "Proposed behavior or API sketch"
-      description: "Show consumer-facing C++26 code where possible; otherwise describe the intended semantics."
+      description: "Show consumer-facing C++29 code where possible; otherwise describe the intended semantics."
       placeholder: "A usage example or precise expected behavior."
     validations:
       required: true
@@ -44,7 +44,7 @@ body:
     id: alternatives
     attributes:
       label: "Alternatives considered"
-      description: "Discuss standard C++26 facilities, workarounds or other libraries when relevant."
+      description: "Discuss standard C++29 facilities, workarounds or other libraries when relevant."
       placeholder: "Alternative designs or existing facilities."
   - type: dropdown
     id: compatibility

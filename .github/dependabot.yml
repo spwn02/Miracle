@@ -1,4 +1,4 @@
-# Dependabot only maintains GitHub Actions. Miracle's C++26 reference
+# Dependabot only maintains GitHub Actions. Miracle's C++29 reference
 # compiler and coherent libc++ snapshot are pinned separately by contract.
 version: 2
 updates:

@@ -1,6 +1,6 @@
 # Support for Miracle
 
-Miracle is a pre-1.0 C++26 foundation library maintained as an open-source project. Community support is best-effort; no response time, compatibility promise, or individual debugging service is guaranteed.
+Miracle is a pre-1.0 C++29 foundation library maintained as an open-source project. Community support is best-effort; no response time, compatibility promise, or individual debugging service is guaranteed.
 
 ## Choose the right channel
 
@@ -18,10 +18,10 @@ Before filing an issue, search [existing issues](https://github.com/spwn02/Mirac
 
 ## Discussions
 
-- **[Q&A](https://github.com/spwn02/Miracle/discussions/categories/q-a):** Community questions and help with Miracle or the reference C++26 toolchain. This category has GitHub's **Answers enabled**; an answer-selection workflow has not yet been tested with a real question.
+- **[Q&A](https://github.com/spwn02/Miracle/discussions/categories/q-a):** Community questions and help with Miracle or the reference C++29 toolchain. This category has GitHub's **Answers enabled**; an answer-selection workflow has not yet been tested with a real question.
 - **[Ideas](https://github.com/spwn02/Miracle/discussions/categories/ideas):** Early-stage feature brainstorming and design exploration; a discussion is **not** a locked Design Contract or an approved implementation issue.
 - **[Announcements](https://github.com/spwn02/Miracle/discussions/categories/announcements):** Maintainer news and important repository updates.
-- **[Show and tell](https://github.com/spwn02/Miracle/discussions/categories/show-and-tell):** Share experiments, C++26 examples, tools and projects using Miracle.
+- **[Show and tell](https://github.com/spwn02/Miracle/discussions/categories/show-and-tell):** Share experiments, C++29 examples, tools and projects using Miracle.
 
 The optional **General** and **Polls** categories also exist. They are not required G6 entry points. Do **not** disclose vulnerabilities, credentials, private reports or conduct allegations in public Discussions. Use the security and conduct reporting routes above instead.
 
@@ -29,7 +29,7 @@ The optional **General** and **Polls** categories also exist. They are not requi
 
 Identify the tested Miracle revision or release, operating system, compiler/standard-library versions, and CMake preset or relevant commands if known. Include the smallest representative example available, exact observed behavior, expected result, and sanitized diagnostics. If an environment detail or reproducer is unavailable, say `Unknown` or explain what is blocking isolation rather than inventing data.
 
-Miracle's `master` targets the full C++26 model using a separately maintained reference compiler. The `gcc` branch is a compatibility line and may legitimately lag `master`. A compiler limitation should not be presented as a guaranteed Miracle library defect.
+Miracle's `master` targets the full C++29 model using a separately maintained reference compiler. The `gcc` branch is a compatibility line and may legitimately lag `master`. A compiler limitation should not be presented as a guaranteed Miracle library defect.
 
 ## Support boundaries
 
