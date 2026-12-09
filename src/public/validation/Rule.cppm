@@ -65,7 +65,7 @@ concept Callable = (requires(const P &predicate, const ValidationContext &ctx) {
 namespace rules {
 
 template <Rule R>
-consteval auto adaptiveInvoke(R rule,
+consteval auto adaptiveInvoke(const R &rule,
     const ValidationContext &ctx,
     std::optional<FindingSink &> sink = std::nullopt) -> ValidationCheck {
   ValidationCheck result{};
