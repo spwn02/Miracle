@@ -23,8 +23,9 @@ enum class[[ = diagnostics::prefix("VAL"), = diagnostics::align(3) ]] Validation
   Unknown[[= diagnostics::message("no explanation could be determined")]] = 0,
 
   RuleUnsatisfied[[= diagnostics::message("rule condition was not satisfied")]],
-  ConstraintFailed[[= diagnostics::message("rule constraint failed")]],
   InvalidDomain[[= diagnostics::message("object of an invalid domain was supplied")]],
+  ConstraintFailed[[= diagnostics::message("validation constraint failed")]],
+  UnsupportedRule[[= diagnostics::message("unsupported rule interface")]],
   GuardFailure[[= diagnostics::message("guard condition failed")]],
   MissingAlternative[[= diagnostics::message("no alternative condition provided")]],
   CycleDetected[[= diagnostics::message("circular dependency cycle detected")]],

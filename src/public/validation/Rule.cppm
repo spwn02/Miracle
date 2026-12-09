@@ -82,20 +82,29 @@ consteval auto adaptiveInvoke(R rule,
       result = normalize(rule.check(ctx, sink));
     } else if constexpr (requires { normalize(rule.check(ctx)); }) {
       result = normalize(rule.check(ctx));
-    }
+    } else {
+      static_assert(not(
+                        requires { rule.check(ctx, sink); } or requires { rule.check(ctx); }),
+          format::message(Severity::Error, ValidationCode::ConstraintFailed)
+              .context("Validation adaptive invocation")
+              .field("rule", std::meta::display_string_of(^^R))
+              .note("`rule.check(ctx)` returns non normalizable type")
+              .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
 
-    // Fall back to the raw reflection
-    else if constexpr (requires { normalize(rule.check(ctx.current, sink)); }) {
-      result = normalize(rule.check(ctx.current, sink));
-    } else if constexpr (requires { normalize(rule.check(ctx.current)); }) {
-      result = normalize(rule.check(ctx.current));
-    }
+      // Fall back to the raw reflection
+      if constexpr (requires { normalize(rule.check(ctx.current, sink)); }) {
+        result = normalize(rule.check(ctx.current, sink));
+      } else if constexpr (requires { normalize(rule.check(ctx.current)); }) {
+        result = normalize(rule.check(ctx.current));
+      }
 
-    else {
-      constexpr auto ruleName = meta::displayStringOf(^^R);
-      constexpr auto message =
-          format::message("Unsupported Validation rule interface: ").append(ruleName);
-      static_assert(false, message);
+      else {
+        static_assert(false,
+            format::message(Severity::Error, ValidationCode::UnsupportedRule)
+                .context("Validation adaptive invocation")
+                .field("rule", meta::displayStringOf(^^R))
+                .help("Rule must must accept either `ValidationContext` or `std::meta::info`"));
+      }
     }
   } catch (const std::meta::exception &exception) {
     if (sink) {
