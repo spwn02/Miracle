@@ -1,6 +1,5 @@
 export module Miracle.Validation:Rule;
 
-import Miracle.StaticTuple;
 import Miracle.Macros;
 
 import :Selection;
@@ -123,14 +122,14 @@ consteval auto adaptiveInvoke(R rule,
 
 template <Rule... R>
 struct All final {
-  [[no_unique_address]] StaticTuple<Miracle::DataMemberOptions{.no_unique_address = true}, R...> children{};
+  [[no_unique_address]] std::tuple<R...> children{};
 
   consteval All(const R &...rules) noexcept
       : children(rules...) {
   }
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
-    template for (const Rule auto &rule : children.storage) {
+    template for (const Rule auto &rule : children) {
       const ValidationCheck result = adaptiveInvoke(rule, ctx);
 
       if (not result)
@@ -143,7 +142,7 @@ struct All final {
 
 template <Rule... R>
 struct Any final {
-  [[no_unique_address]] StaticTuple<Miracle::DataMemberOptions{.no_unique_address = true}, R...> children{};
+  [[no_unique_address]] std::tuple<R...> children{};
 
   consteval Any(const R &...rules) noexcept
       : children(rules...) {
@@ -152,7 +151,7 @@ struct Any final {
   [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
     ValidationStatus status = ValidationStatus::Unsatisfied;
 
-    template for (const Rule auto &rule : children.storage) {
+    template for (const Rule auto &rule : children) {
       const ValidationCheck result = adaptiveInvoke(rule, ctx);
 
       match (result.status()) {
