@@ -47,14 +47,12 @@ template <Invocable F>
 struct ValidationPredicate final {
   [[no_unique_address]] F predicate;
 
-  [[nodiscard]] consteval auto callable(const ValidationContext &ctx) const noexcept -> decltype(auto) {
+  [[nodiscard]] consteval auto callable(const ValidationContext &ctx) const -> decltype(auto) {
     if constexpr (requires { predicate(ctx); }) {
       return std::invoke(predicate, ctx);
-    } else if constexpr (requires { predicate(ctx.current); }) {
+    } else {
       return std::invoke(predicate, ctx.current);
     }
-
-    std::unreachable();
   }
 };
 
@@ -70,7 +68,7 @@ namespace rules {
 template <Rule R>
 consteval auto adaptiveInvoke(R rule,
     const ValidationContext &ctx,
-    std::optional<FindingSink &> sink = std::nullopt) noexcept -> ValidationCheck {
+    std::optional<FindingSink &> sink = std::nullopt) -> ValidationCheck {
   ValidationCheck result{};
   usize checkpoint{};
   if (sink)
@@ -284,13 +282,12 @@ template <Callable F>
 struct PredicateRule {
   [[no_unique_address]] F callable;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const {
     if constexpr (requires { callable.callable(ctx); }) {
       return normalize(callable.callable(ctx));
-    } else if constexpr (requires { callable.callable(ctx.current); }) {
+    } else {
       return normalize(callable.callable(ctx.current));
     }
-    std::unreachable();
   }
 };
 
