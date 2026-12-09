@@ -295,14 +295,6 @@ struct II final {
 };
 static_assert(check<User, II>().status() == ValidationStatus::InvalidDomain);
 
-struct InvalidRule final {
-  [[nodiscard]] static consteval auto check(const ValidationContext &ctx) noexcept -> User {
-    return {};
-  }
-};
-
-static_assert(not Rule<InvalidRule>);
-
 } // namespace any
 
 struct EmptyAll final {
@@ -312,11 +304,20 @@ struct EmptyAll final {
 };
 static_assert(check<User, EmptyAll>());
 
+struct EmptyAny final {
+  [[nodiscard]] static consteval auto rules() noexcept {
+    return rules::any();
+  }
+};
+static_assert(not check<User, EmptyAny>());
+
 enum class Color : u8 {
   Red,
   Green,
   Blue,
 };
+
+static_assert(check<Color, Identifiable>().status() == ValidationStatus::InvalidDomain);
 
 struct IsEnum final {
   struct Structured final {
@@ -366,7 +367,34 @@ struct ThrowingPolicy final {
 
 static_assert(meta::check<User, ThrowingPolicy>().status() == ValidationStatus::InvalidDomain);
 
-// static_assert(meta::valid<>(std::meta::info info), );
+struct InvalidRule final {
+  [[nodiscard]] static consteval auto check(const ValidationContext &ctx) noexcept -> User {
+    return {};
+  }
+};
+
+static_assert(not Rule<InvalidRule>);
+
+struct ParametrizedRule final {
+  bool success{};
+
+  [[nodiscard]] consteval auto check([[maybe_unused]] const ValidationContext &ctx) const noexcept -> bool {
+    return success;
+  }
+};
+
+static_assert(rules::adaptiveInvoke(ParametrizedRule{true},
+    {
+        .root = ^^User,
+        .current = ^^User,
+        .access = Access::current(),
+    }));
+static_assert(not rules::adaptiveInvoke(ParametrizedRule{},
+    {
+        .root = ^^User,
+        .current = ^^User,
+        .access = Access::current(),
+    }));
 
 } // namespace fixtures
 
