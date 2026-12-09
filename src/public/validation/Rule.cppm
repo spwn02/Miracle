@@ -226,9 +226,9 @@ struct Each {
   [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
-      return selection.status;
+      return ValidationStatus::InvalidDomain;
 
-    for (const Info mem : selection.entities) {
+    for (const Info mem : *selection.entities) {
       ValidationCheck status = adaptiveInvoke(requirement,
           {
               .root = ctx.root,
@@ -252,11 +252,11 @@ struct Exists {
   [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
-      return selection.status;
+      return ValidationStatus::InvalidDomain;
 
     ValidationStatus result{ValidationStatus::Unsatisfied};
 
-    for (const Info mem : selection.entities) {
+    for (const Info mem : *selection.entities) {
       const ValidationCheck status = adaptiveInvoke(requirement,
           {
               .root = ctx.root,

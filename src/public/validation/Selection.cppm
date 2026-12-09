@@ -7,11 +7,10 @@ import :Types;
 export namespace Miracle::meta {
 
 struct Selection {
-  ValidationStatus status;
-  std::span<const Info> entities;
+  std::optional<std::span<const Info>> entities;
 
   [[nodiscard]] constexpr explicit operator bool() const noexcept {
-    return status == ValidationStatus::Satisfied;
+    return static_cast<bool>(entities);
   }
 };
 
@@ -26,65 +25,65 @@ export namespace Miracle::meta::rules {
 
 struct FieldsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = fields(ctx.current, ctx.access)};
+    return {fields(ctx.current, ctx.access)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct MembersSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = members(ctx.current, ctx.access)};
+    return {members(ctx.current, ctx.access)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct FunctionsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = functions(ctx.current, ctx.access)};
+    return {functions(ctx.current, ctx.access)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct BasesSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = bases(ctx.current, ctx.access)};
+    return {bases(ctx.current, ctx.access)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct EnumeratorsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = enumerators(ctx.current)};
+    return {enumerators(ctx.current)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct ParametersSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = parameters(ctx.current)};
+    return {parameters(ctx.current)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct TemplateArgumentsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = templateArguments(ctx.current)};
+    return {templateArguments(ctx.current)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
 struct AnnotationsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {.status = ValidationStatus::Satisfied, .entities = annotations(ctx.current)};
+    return {annotations(ctx.current)};
   } catch (const std::meta::exception &) {
-    return {.status = ValidationStatus::InvalidDomain, .entities = {}};
+    return {};
   }
 };
 
