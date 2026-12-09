@@ -61,33 +61,36 @@ template <Policy P>
 }
 
 template <class T, Policy P>
-[[nodiscard]] auto validate(std::meta::access_context access = std::meta::access_context::current(),
-    [[maybe_unused]] std::source_location location = std::source_location::current())
-    -> std::optional<Diagnostic> {
-  ValidationContext ctx{
-      .root = ^^T,
-      .current = ^^T,
-      .access = access,
-  };
-  constexpr auto policy = P::rules();
+struct ValidationSnapshot final {
+  ValidationCheck snapshot;
 
-  FindingSink sink{};
+  [[nodiscard]] constexpr auto describe() const noexcept -> std::optional<Diagnostic> {
+    return snapshot.describe();
+  }
+};
 
-  const ValidationCheck result = rules::adaptiveInvoke(policy, ctx, sink);
-
-  if (result)
-    return std::nullopt;
-
-  // Diagnostic diagnostic = Diagnostic::error(sink.findings[0].code, location);
-  // return diagnostic;
-  return {};
+template <class T, Policy P>
+[[nodiscard]] consteval auto validationSnapshot(Access access = Access::current()) {
+  return check<T, P>(access);
 }
 
 template <Policy P>
-[[nodiscard]] auto validate(std::meta::info info,
-    std::meta::access_context access = std::meta::access_context::current()) -> std::optional<Diagnostic> {
-  return check<P>(info, access).describe();
+[[nodiscard]] consteval auto validationSnapshot(Info info, Access access = Access::current()) {
+  return check<info, P>(info, access);
 }
+
+template <class T, Policy P>
+[[nodiscard]] auto validate(ValidationSnapshot<T, P> snapshot = validationSnapshot<T, P>(),
+    [[maybe_unused]] std::source_location location = std::source_location::current())
+    -> std::optional<Diagnostic> {
+  return snapshot.describe();
+}
+
+// template <Policy P>
+// [[nodiscard]] auto validate(auto snapshot = validationSnapshot<P>(),
+//     std::meta::access_context access = std::meta::access_context::current()) -> std::optional<Diagnostic> {
+//   return check<P>(info, access).describe();
+// }
 
 // template <class T, Policy P>
 // consteval auto require(Access access = Access::current()) -> void {
