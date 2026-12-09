@@ -15,6 +15,8 @@ Miracle.Panic
 `Miracle.Diagnostics` re-exports `Miracle.Format`, which owns `Severity`, `ColorMode` and `Presentation`, the style
 vocabulary and the single SGR encoder used by both the compile-time `format::Message` and the runtime renderer.
 
+Code domains (the `diagnostics` annotations, the `DiagnosticCode` concept, `DiagnosticCodeDescriptor` and `codeDescriptor()`) are owned by `Miracle.Format` and re-exported here, so a domain also works at compile time: `format::message(Severity::Error, ParseCode::UnexpectedToken)` builds a constexpr heading from the code's canonical message. Annotation payloads are structural `std::string_view` values in static storage; `Miracle.Diagnostics` does not import `Miracle.StaticString`. Diagnostics keeps only what needs runtime values: owned text, source spans, cause trees, stacktraces, `source_location`, the contract/`Error` adapters and rendering.
+
 The dependency direction is one-way:
 
 ```text
@@ -65,7 +67,7 @@ Alignment requires a prefix. Negative declared values are rejected. Enum aliases
 
 `diagnostics::align(automatic)` remains reserved. `Automatic` is planned as a generic Core vocabulary type and is not introduced locally by Diagnostics.
 
-At runtime each enum code is normalized into `DiagnosticCodeDescriptor`:
+`codeDescriptor(code)` normalizes an enum code into `DiagnosticCodeDescriptor`, whose texts are views over static storage (trivially copyable, usable in constant expressions):
 
 ```text
 domain

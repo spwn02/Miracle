@@ -214,3 +214,8 @@ Checked §7.1 (representation, INV-MSG-001..004, ALG-FMT-001 append/overflow, AL
 ## Format de-templating (2026-12-04)
 
 - `TEST-FMT-OVERFLOW-001` and `TEST-FMT-STATIC-003` retired; INV-REC-CAP-003 is now met by rejecting unterminated arrays (`FormatUnterminatedArray`). See the ADR 0001 amendment.
+
+## Code domains moved to Format (2026-12-09)
+
+- `diagnostics` annotations, `DiagnosticCode`, `DiagnosticCodeDescriptor` and `codeDescriptor()` moved from `Miracle.Diagnostics` to the new `Miracle.Format:Domain` partition. Payloads are structural `std::string_view`; `Miracle.Diagnostics` no longer imports `Miracle.StaticString`. The descriptor holds static views only and is trivially copyable.
+- Added `format::message(Severity, EnumCode[, Fragment])`. Annotation spelling and all enum domains are unchanged.

@@ -223,6 +223,7 @@ target_sources(
          src/public/concepts/Concepts.cppm
          src/public/format/Format.cppm
          src/public/format/Code.cppm
+         src/public/format/Domain.cppm
          src/public/format/Fragment.cppm
          src/public/format/Text.cppm
          src/public/format/Emit.cppm

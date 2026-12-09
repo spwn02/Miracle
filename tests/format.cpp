@@ -74,6 +74,25 @@ static_assert(format::Message{Severity::Debug, format::code("X", 1), "s"}.view()
               format::Message{Severity::Warning, format::code("X", 1), "s"}.view() == "warning[X001]: s\n" and
               format::Message{Severity::Error, format::code("X", 1), "s"}.view() == "error[X001]: s\n");
 
+// --- Code domains: annotations drive the descriptor and the heading; the descriptor is static-storage only. ---
+enum class[[ = diagnostics::prefix("DOM"), = diagnostics::align(4) ]] DomainCode : u8 {
+  Plain = 1,
+  Described[[= diagnostics::message("described failure")]] = 12,
+  First[[= diagnostics::message("first wins")]] = 30,
+  Alias = 30,
+};
+static_assert(DiagnosticCode<DomainCode> and std::is_trivially_copyable_v<DiagnosticCodeDescriptor>);
+static_assert(codeDescriptor(DomainCode::Alias).enumerator == "First" and
+              codeDescriptor(DomainCode::Alias).canonicalMessage == "first wins" and
+              codeDescriptor(DomainCode::Plain).canonicalMessage == "Plain" and
+              codeDescriptor(DomainCode::Plain).domain == "DomainCode" and
+              codeDescriptor(DomainCode::Plain).alignment == 4 and
+              codeDescriptor(static_cast<DomainCode>(99)).enumerator == "<unknown>" and
+              codeDescriptor(static_cast<DomainCode>(99)).numeric == 99);
+static_assert(format::message(Severity::Error, DomainCode::Described).view() ==
+                  "error[DOM0012]: described failure\n" and
+              format::message(Severity::Note, DomainCode::Plain, "custom").view() == "note[DOM0001]: custom\n");
+
 // --- TEST-FMT-COLOR-001/002: TerminalColor keeps its tag: an index is never turned into RGB. ---
 static_assert(format::TerminalColor::indexed(1).kind == format::ColorKind::Indexed);
 static_assert(format::TerminalColor::indexed(1).index == 1 and format::TerminalColor::indexed(1).rgb == Color{});

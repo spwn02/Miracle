@@ -53,7 +53,7 @@ Rules the module enforces:
 
 ## Diagnostic code domains
 
-Miracle-authored hard compile-time errors are `error[CODE]: summary` messages built with this module.
+Miracle-authored hard compile-time errors are `error[CODE]: summary` messages built with this module. Enum code domains annotated with `[[= diagnostics::prefix("E"), = diagnostics::align(3)]]` (see `DIAGNOSTICS.md`) are owned by Format: `format::message(Severity::Error, Code::X)` uses the enumerator's canonical message, and `codeDescriptor(code)` is usable in constant expressions.
 
 | Domain | Codes |
 |---|---|

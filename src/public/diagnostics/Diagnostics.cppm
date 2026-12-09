@@ -3,270 +3,7 @@ export module Miracle.Diagnostics;
 import std;
 import Miracle.Numeric;
 import Miracle.Types;
-import Miracle.StaticString;
 export import Miracle.Format;
-
-export namespace Miracle {
-
-/// Annotation vocabulary for reflected diagnostic-code enums.
-///
-/// Apply the marker itself for a prefix-less domain, or use `prefix(...)` for a prefixed domain. Enumerator
-/// messages are optional and fall back to the reflected identifier. `align(n)` sets a minimum zero-padded
-/// numeric width.
-// Lowercase is intentional: annotations read as a small language
-// (`[[= diagnostics ]]`, `diagnostics::prefix(...)`, ...).
-// NOLINTNEXTLINE(readability-identifier-naming)
-struct diagnostics final {
-  /// Structural annotation payload storing a diagnostic-code prefix.
-  template <usize Capacity>
-  struct Prefix final {
-    /// Owned structural prefix text.
-    StaticString<Capacity> value;
-  };
-
-  /// Structural annotation payload storing a canonical enumerator message.
-  template <usize Capacity>
-  struct Message final {
-    /// Owned structural message text.
-    StaticString<Capacity> value;
-  };
-
-  /// Structural annotation payload storing a minimum numeric code width.
-  struct Alignment final {
-    /// Minimum numeric width; wider values are never truncated.
-    usize width{};
-  };
-
-  /// Creates a structural prefix annotation from a string literal.
-  template <usize N>
-  // Array-reference spelling preserves literal extent for structural annotation storage.
-  // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)
-  [[nodiscard]] static consteval auto prefix(const char (&value)[N]) -> Prefix<N - 1> {
-    return Prefix<N - 1>{StaticString<N - 1>{value}};
-  }
-
-  /// Creates a canonical-message annotation from a string literal.
-  template <usize N>
-  // Array-reference spelling preserves literal extent for structural annotation storage.
-  // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)
-  [[nodiscard]] static consteval auto message(const char (&value)[N]) -> Message<N - 1> {
-    return Message<N - 1>{StaticString<N - 1>{value}};
-  }
-
-  /// Creates a minimum-width numeric-code annotation.
-  [[nodiscard]] static consteval auto align(usize width) -> Alignment {
-    return Alignment{width};
-  }
-};
-
-/// Inline annotation façade used by `[[= diagnostics ]]` and its factories.
-inline constexpr struct diagnostics diagnostics{};
-
-/// Normalized runtime identity for an enum-backed diagnostic code.
-///
-/// The descriptor owns all reflected text so a `Diagnostic` does not remain templated on, or otherwise depend
-/// on, the originating enum type at runtime.
-struct DiagnosticCodeDescriptor final {
-  /// Reflected enum type identifier.
-  String domain;
-  /// Optional human-facing code prefix.
-  String prefix;
-  /// Canonical first-declared enumerator name, or `<unknown>`.
-  StringView enumerator;
-  /// Canonical annotation message or enumerator-name fallback.
-  StringView canonicalMessage;
-  /// Non-negative numeric code representation.
-  u64 numeric{};
-  /// Resolved minimum zero-padding width.
-  usize alignment{};
-
-  /// Borrowed view for Format's shared code encoder; valid while the descriptor lives.
-  [[nodiscard]] auto codeView() const noexcept -> format::CodeView {
-    return format::CodeView{.prefix = prefix, .numeric = numeric, .minimumDigits = alignment};
-  }
-};
-
-} // namespace Miracle
-
-namespace Miracle {
-
-[[nodiscard]] consteval auto diagnosticAnnotationType(std::meta::info annotation) -> std::meta::info {
-  return std::meta::remove_const(std::meta::type_of(annotation));
-}
-
-[[nodiscard]] consteval auto diagnosticIsPrefix(std::meta::info annotation) -> bool {
-  const auto type = diagnosticAnnotationType(annotation);
-  return std::meta::has_template_arguments(type) and std::meta::template_of(type) == ^^diagnostics::Prefix;
-}
-
-[[nodiscard]] consteval auto diagnosticIsMessage(std::meta::info annotation) -> bool {
-  const auto type = diagnosticAnnotationType(annotation);
-  return std::meta::has_template_arguments(type) and std::meta::template_of(type) == ^^diagnostics::Message;
-}
-
-[[nodiscard]] consteval auto diagnosticIsAlignment(std::meta::info annotation) -> bool {
-  return diagnosticAnnotationType(annotation) == ^^diagnostics::Alignment;
-}
-
-[[nodiscard]] consteval auto diagnosticIsMarker(std::meta::info annotation) -> bool {
-  return diagnosticAnnotationType(annotation) == std::meta::remove_const(^^decltype(diagnostics));
-}
-
-template <std::meta::info Annotation>
-[[nodiscard]] consteval auto diagnosticAnnotationText() -> StringView {
-  static_assert(diagnosticIsPrefix(Annotation) or diagnosticIsMessage(Annotation));
-  constexpr auto type = diagnosticAnnotationType(Annotation);
-  using AnnotationType = [:type:];
-  // Static object storage gives the text view a constant address without a function-local static, whose
-  // mangled name collides between reflection-parameterized instantiations on GCC.
-  constexpr const AnnotationType *annotationValue =
-      std::define_static_object(std::meta::extract<AnnotationType>(Annotation));
-  constexpr StringView text = annotationValue->value.view();
-  return {std::define_static_string(text), text.size()};
-}
-
-[[nodiscard]] consteval auto diagnosticAlignmentValue(std::meta::info annotation) -> usize {
-  return std::meta::extract<diagnostics::Alignment>(annotation).width;
-}
-
-template <class Code>
-[[nodiscard]] consteval auto diagnosticDomainValid() -> bool {
-  static constexpr auto domainAnnotations = std::define_static_array(std::meta::annotations_of(^^Code));
-  static constexpr auto typedAlignments =
-      std::define_static_array(std::meta::annotations_of_with_type(^^Code, ^^diagnostics::Alignment));
-  usize markers{};
-  usize prefixes{};
-
-  template for (constexpr auto annotation : domainAnnotations) {
-    if (diagnosticIsMarker(annotation)) {
-      ++markers;
-    } else if constexpr (diagnosticIsPrefix(annotation)) {
-      ++prefixes;
-      if constexpr (diagnosticAnnotationText<annotation>().empty()) {
-        return false;
-      }
-    } else if (diagnosticIsMessage(annotation)) {
-      return false;
-    }
-  }
-
-  if (markers + prefixes != 1 or markers > 1 or prefixes > 1 or typedAlignments.size() > 1) {
-    return false;
-  }
-  return typedAlignments.empty() or prefixes != 0;
-}
-
-template <class Code>
-[[nodiscard]] consteval auto diagnosticEnumeratorsValid() -> bool {
-  static constexpr auto enumerators = std::define_static_array(std::meta::enumerators_of(^^Code));
-  using Underlying = std::underlying_type_t<Code>;
-
-  template for (constexpr auto enumerator : enumerators) {
-    static constexpr auto annotations = std::define_static_array(std::meta::annotations_of(enumerator));
-    usize messages{};
-    template for (constexpr auto annotation : annotations) {
-      if (diagnosticIsMessage(annotation)) {
-        ++messages;
-      } else if (diagnosticIsMarker(annotation) or diagnosticIsPrefix(annotation) or
-                 diagnosticIsAlignment(annotation)) {
-        return false;
-      }
-    }
-    if (messages > 1) {
-      return false;
-    }
-
-    if constexpr (std::signed_integral<Underlying>) {
-      const auto value =
-          static_cast<Underlying>(std::meta::extract<Code>(std::meta::constant_of(enumerator)));
-      if (value < 0) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-template <class Code>
-[[nodiscard]] consteval auto diagnosticCodeValid() -> bool {
-  if constexpr (not std::is_enum_v<Code>) {
-    return false;
-  } else {
-    return diagnosticDomainValid<Code>() and diagnosticEnumeratorsValid<Code>();
-  }
-}
-
-} // namespace Miracle
-
-export namespace Miracle {
-
-/// Describes an enum that forms a valid reflected diagnostic-code domain.
-///
-/// A domain has exactly one Miracle diagnostic marker (`diagnostics` or `diagnostics::prefix(...)`), optional
-/// alignment only when prefixed, and non-negative declared enumerator values. Foreign annotations are ignored
-/// so diagnostic domains compose with later annotation systems.
-template <class Code>
-concept DiagnosticCode = diagnosticCodeValid<std::remove_cvref_t<Code>>();
-
-} // namespace Miracle
-
-namespace Miracle {
-
-template <DiagnosticCode Code>
-[[nodiscard]] constexpr auto makeDiagnosticCodeDescriptor(Code code) -> DiagnosticCodeDescriptor {
-  static constexpr auto domainAnnotations = std::define_static_array(std::meta::annotations_of(^^Code));
-  static constexpr auto typedAlignments =
-      std::define_static_array(std::meta::annotations_of_with_type(^^Code, ^^diagnostics::Alignment));
-  static constexpr auto enumerators = std::define_static_array(std::meta::enumerators_of(^^Code));
-
-  String prefix;
-  constexpr usize resolvedAlignment = [] consteval -> usize {
-    if constexpr (typedAlignments.empty()) {
-      return 0;
-    } else {
-      constexpr auto annotation = typedAlignments.front();
-      return diagnosticAlignmentValue(annotation);
-    }
-  }();
-  usize alignment{resolvedAlignment};
-  template for (constexpr auto annotation : domainAnnotations) {
-    if constexpr (diagnosticIsPrefix(annotation)) {
-      constexpr StringView text = diagnosticAnnotationText<annotation>();
-      prefix.assign(text);
-    }
-  }
-
-  const auto numeric = static_cast<u64>(std::to_underlying(code));
-
-  DiagnosticCodeDescriptor descriptor{
-      .domain = String{std::meta::identifier_of(^^Code)},
-      .prefix = std::move(prefix),
-      .enumerator = "<unknown>",
-      .canonicalMessage = "unknown diagnostic code",
-      .numeric = numeric,
-      .alignment = alignment,
-  };
-
-  template for (constexpr auto enumerator : enumerators) {
-    constexpr auto declared = std::meta::extract<Code>(std::meta::constant_of(enumerator));
-    if (declared == code) {
-      descriptor.enumerator = std::meta::identifier_of(enumerator);
-      descriptor.canonicalMessage = descriptor.enumerator;
-      static constexpr auto annotations = std::define_static_array(std::meta::annotations_of(enumerator));
-      template for (constexpr auto annotation : annotations) {
-        if constexpr (diagnosticIsMessage(annotation)) {
-          constexpr StringView text = diagnosticAnnotationText<annotation>();
-          descriptor.canonicalMessage = text;
-        }
-      }
-      break;
-    }
-  }
-
-  return descriptor;
-}
-
-} // namespace Miracle
 
 export namespace Miracle {
 
@@ -378,28 +115,28 @@ public:
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto debug(Code code,
       std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
-    return Diagnostic{Severity::Debug, makeDiagnosticCodeDescriptor(code), location};
+    return Diagnostic{Severity::Debug, codeDescriptor(code), location};
   }
 
   /// Creates a note diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto note(Code code,
       std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
-    return Diagnostic{Severity::Note, makeDiagnosticCodeDescriptor(code), location};
+    return Diagnostic{Severity::Note, codeDescriptor(code), location};
   }
 
   /// Creates a warning diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto warning(Code code,
       std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
-    return Diagnostic{Severity::Warning, makeDiagnosticCodeDescriptor(code), location};
+    return Diagnostic{Severity::Warning, codeDescriptor(code), location};
   }
 
   /// Creates a error diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto error(Code code,
       std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
-    return Diagnostic{Severity::Error, makeDiagnosticCodeDescriptor(code), location};
+    return Diagnostic{Severity::Error, codeDescriptor(code), location};
   }
 
   /// Overrides the canonical code message for this specific occurence.
@@ -485,7 +222,7 @@ public:
 private:
   constexpr Diagnostic(Severity severity, DiagnosticCodeDescriptor code, std::source_location location)
       : severity_(severity)
-      , code_(std::move(code))
+      , code_(code)
       , message_(code_.canonicalMessage)
       , location_(location) {
   }
