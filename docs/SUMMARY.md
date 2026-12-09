@@ -30,4 +30,6 @@
 - [Phase M — Progress and verified state](phases/M/PROGRESS.md)
 - [Phase M — Acceptance and verification gates](phases/M/ACCEPTANCE.md)
 - [Phase M — API baseline (M.1 evidence)](phases/M/evidence/M1-API-BASELINE.md)
+- [Phase 6 — Validation blueprint design contract v1.0](phases/06/DESIGN.md)
+- [Phase 6 — Progress ledger](phases/06/PROGRESS.md)
 - [ADR-0001 — Unified Color/Format presentation](adr/0001-phase-m-unified-format-color.md)
