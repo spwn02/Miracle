@@ -41,13 +41,15 @@ namespace Miracle {
 
 /// Returns the lowercase spelling of a diagnostic severity level.
 [[nodiscard]] constexpr auto severityName(const Severity severity) noexcept -> std::string_view {
-  switch (severity) {
-    case Severity::Debug: return "debug";
-    case Severity::Note: return "note";
-    case Severity::Warning: return "warning";
-    case Severity::Error: return "error";
-  }
-  std::unreachable();
+  return match (severity) -> std::string_view {
+    using enum Severity;
+
+    case Debug => "debug";
+    case Note => "note";
+    case Warning => "warning";
+    case Error => "error";
+    case _ => std::unreachable();
+  };
 }
 
 } // namespace Miracle

@@ -8,24 +8,15 @@ import Miracle.Range;
 
 namespace Miracle {
 
-/// Owned, exactly sized spelling of `T` for Format-authored diagnostics; it never retains a view.
-template <class T>
-[[nodiscard]] consteval auto typeNameFragment() {
-  constexpr std::string_view name = std::define_static_string(std::meta::display_string_of(^^T));
-  std::array<char, name.size()> bytes{};
-  std::ranges::copy(name, bytes.begin());
-  return format::fragment(bytes);
-}
-
 /// Iter diagnostics live in the module-owned `ITR` domain: 1 item callable, 2 accumulator callable, 3 tuple
 /// elements not invocable, 4-7 Peekable `nextIfMap` contract violations. Messages are built only on failing
 /// branches (a `static_assert` message is evaluated only when its condition is false).
-template <class Item, class Function, usize N>
-[[nodiscard]] consteval auto invocationError(const u64 number, const char (&summary)[N]) {
+template <class Item, class Function>
+[[nodiscard]] consteval auto invocationError(const u64 number, const char *summary) {
   return format::Message{Severity::Error, format::code("ITR", number), summary}
       .context("Iter adaptive invocation")
-      .field("item", typeNameFragment<Item>())
-      .field("callable", typeNameFragment<Function>());
+      .field("item", std::meta::display_string_of(^^Item))
+      .field("callable", std::meta::display_string_of(^^Function));
 }
 
 /// Miracle-owned range values opt into the standard view concept structurally rather than through

@@ -6,6 +6,7 @@ import Miracle.Numeric;
 import :Types;
 import :Style;
 import :Text;
+import :Code;
 
 export namespace Miracle::format {
 
@@ -25,16 +26,6 @@ enum class Section : u8 {
   Help,
 };
 
-/// Borrowed projection of a domain-owned diagnostic code: prefix, number and minimum digit width.
-struct CodeView final {
-  /// Code prefix; an empty prefix omits the bracketed code altogether.
-  std::string_view prefix{};
-  /// Numeric part, zero-padded on the left to `minimumDigits` and never truncated.
-  u64 numeric{};
-  /// Minimum number of decimal digits.
-  usize minimumDigits{3}; // NOLINT(readability-magic-numbers)
-};
-
 /// What a single presentation event asks the emitter to write.
 enum class EventKind : u8 { Text, Heading, Context, Field, Note, Help };
 
@@ -43,9 +34,9 @@ struct Event final {
   /// Event discriminator; unused members are ignored.
   EventKind kind{EventKind::Text};
   /// Text, summary, context, field value, note or help body.
-  std::string_view text{};
+  std::string_view text;
   /// Field key (`Field` only).
-  std::string_view key{};
+  std::string_view key;
   /// Style applied to `text`.
   Style style{};
   /// Replace C0/DEL bytes of untrusted runtime `text` by escape spellings (`Text` only; every other kind
@@ -107,46 +98,50 @@ concept SpanWriter = requires(Writer &writer, std::string_view text, const Style
 
 /// Writes text with C0/DEL bytes replaced by escape spellings; every piece carries `style`.
 template <SpanWriter Writer>
-constexpr auto writeEscaped(Writer &writer, const std::string_view text, const Style &style) -> bool {
-  usize start{};
-  for (usize index{}; index < text.size(); ++index) {
-    const auto byte = static_cast<unsigned char>(text[index]);
-    if (not needsEscape(byte))
-      continue;
-    if (index > start and not writer.put(text.substr(start, index - start), style))
+constexpr auto writeEscaped(Writer &writer, std::string_view text, const Style &style) -> bool {
+  while (not text.empty()) {
+    const auto *const found = std::ranges::find_if(
+        text, [](const char byte) -> bool { return needsEscape(static_cast<unsigned char>(byte)); });
+    const auto clean = static_cast<usize>(std::distance(text.begin(), found));
+    if (clean != 0 and not writer.put(text.substr(0, clean), style))
       return false;
+    if (clean == text.size())
+      break;
 
-    std::array<char, maxEscapeBytes> spelling{};
-    const usize length = encodeEscape(byte, spelling);
-    if (not writer.put(std::string_view{spelling.data(), length}, style))
+    const EscapeSpelling spelling = encodeEscape(static_cast<unsigned char>(*found));
+    if (not writer.put(std::string_view{spelling}, style))
       return false;
-    start = index + 1;
+    text.remove_prefix(clean + 1);
   }
-  return start == text.size() or writer.put(text.substr(start), style);
+  return true;
 }
 
 /// Writes `value` left-padded with zeros to `minimumDigits`; never truncates.
 template <SpanWriter Writer>
-constexpr auto putPaddedDecimal(Writer &writer, const u64 value, const usize minimumDigits, const Style &style)
-    -> bool {
-  std::array<char, maxU64Digits> digits{};
-  const usize count = encodeDecimal(value, digits);
-  for (usize pad = count; pad < minimumDigits; ++pad)
+constexpr auto putPaddedDecimal(Writer &writer,
+    const u64 value,
+    const usize minimumDigits,
+    const Style &style) -> bool {
+  const DecimalSpelling digits = encodeDecimal(value);
+  for (usize pad = digits.size(); pad < minimumDigits; ++pad) {
     if (not writer.put("0", style))
       return false;
-  return writer.put(std::string_view{digits.data(), count}, style);
+  }
+  return writer.put(std::string_view{digits}, style);
 }
 
 [[nodiscard]] constexpr auto sectionOf(const EventKind kind) noexcept -> Section {
-  switch (kind) {
-    case EventKind::Text: return Section::Plain;
-    case EventKind::Heading: return Section::Heading;
-    case EventKind::Context: return Section::Context;
-    case EventKind::Field: return Section::Fields;
-    case EventKind::Note: return Section::Notes;
-    case EventKind::Help: return Section::Help;
-  }
-  std::unreachable();
+  return match (kind) -> Section {
+    using enum EventKind;
+
+    case Text => Section::Plain;
+    case Heading => Section::Heading;
+    case Context => Section::Context;
+    case Field => Section::Fields;
+    case Note => Section::Notes;
+    case Help => Section::Help;
+    case _ => std::unreachable();
+  };
 }
 
 /// Checks grammar ordering without touching any output or state.
@@ -154,28 +149,18 @@ constexpr auto putPaddedDecimal(Writer &writer, const u64 value, const usize min
   if (state.failed)
     return WriteResult::SinkFailed;
 
-  switch (event.kind) {
-    case EventKind::Text:
-      return (state.started or state.section != Section::Plain) ? WriteResult::InvalidOrder
-                                                                 : WriteResult::Written;
-    case EventKind::Heading:
-      return state.started ? WriteResult::InvalidOrder : WriteResult::Written;
-    default: break;
-  }
+  const bool allowed = match (event.kind) -> bool {
+    using enum EventKind;
 
-  if (not state.started)
-    return WriteResult::InvalidOrder;
-
-  const Section target = sectionOf(event.kind);
-  if (target < state.section or (event.kind == EventKind::Context and state.section >= Section::Context))
-    return WriteResult::InvalidOrder;
-  if (event.kind == EventKind::Field and event.key.empty())
-    return WriteResult::InvalidOrder;
-  return WriteResult::Written;
+    case Text => not state.started and state.section == Section::Plain;
+    case Heading => not state.started;
+    case Context => state.started and state.section < Section::Context;
+    case Field => state.started and state.section <= Section::Fields and not event.key.empty();
+    case _ => state.started and state.section <= sectionOf(event.kind);
+  };
+  return allowed ? WriteResult::Written : WriteResult::InvalidOrder;
 }
 
-/// The one canonical layout algorithm. Header: `severity[code]: summary\n`; context hugs the header; every
-/// later section is preceded by one blank line; each item ends in exactly one LF; text is escaped.
 /// Writes `[prefix` + zero-padded number + `]`; nothing for an empty prefix. The one code encoder.
 template <SpanWriter Writer>
 constexpr auto writeCode(Writer &writer, const CodeView &code, const Style &style) -> bool {
@@ -185,164 +170,167 @@ constexpr auto writeCode(Writer &writer, const CodeView &code, const Style &styl
          putPaddedDecimal(writer, code.numeric, code.minimumDigits, style) and writer.put("]", style);
 }
 
+/// Writes the single `severity[code]: summary` line.
+template <SpanWriter Writer>
+constexpr auto writeHeading(Writer &writer, const Event &event) -> bool {
+  const Style severity = severityStyle(event.severity);
+  return writer.put(severityName(event.severity), severity) and writeCode(writer, event.code, severity) and
+         writer.put(": ", {}) and writeEscaped(writer, event.text, event.style) and writer.put("\n", {});
+}
+
+/// Leading text of a context, note or help line.
+struct LineMarker final {
+  std::string_view indent;
+  std::string_view label;
+};
+
+/// Writes one line below the heading. The context line hugs the heading; every later section is preceded by
+/// one blank line.
+template <SpanWriter Writer>
+constexpr auto writeLine(Writer &writer, const Section previous, const Event &event) -> bool {
+  const Section target = sectionOf(event.kind);
+  const bool separated = target > previous and (target != Section::Context or previous != Section::Heading);
+  if (separated and not writer.put("\n", {}))
+    return false;
+
+  const bool prefixed = match (event.kind) -> bool {
+    case EventKind::Field =>
+      writer.put("  ", {}) and writeEscaped(writer, event.key, {}) and writer.put(": ", {});
+    case _ =>
+      do {
+        const auto [indent, label] = match (event.kind) -> LineMarker {
+          using enum EventKind;
+
+          case Context => LineMarker{.indent = "  ", .label = "-->"};
+          case Note => LineMarker{.indent = "   ", .label = "= note:"};
+          case Help => LineMarker{.indent = "   ", .label = "= help:"};
+          case _ => std::unreachable();
+        };
+        do_return writer.put(indent, {}) and writer.put(label, severityStyle(Severity::Note)) and
+            writer.put(" ", {});
+      };
+  };
+  return prefixed and writeEscaped(writer, event.text, event.style) and writer.put("\n", {});
+}
+
+/// The one canonical layout algorithm. Header: `severity[code]: summary\n`; each item ends in exactly one LF;
+/// text is escaped except for unescaped `Text` events.
 template <SpanWriter Writer>
 constexpr auto layout(Writer &writer, RenderState &state, const Event &event) -> WriteResult {
   if (const WriteResult order = validate(state, event); order != WriteResult::Written)
     return order;
 
-  const auto fail = [&state]() noexcept {
+  const bool written = match (event.kind) -> bool {
+    using enum EventKind;
+
+    case Text =>
+      event.escape ? writeEscaped(writer, event.text, event.style) : writer.put(event.text, event.style);
+    case Heading => writeHeading(writer, event);
+    case _ => writeLine(writer, state.section, event);
+  };
+  if (not written) {
     state.failed = true;
     return WriteResult::SinkFailed;
-  };
-  const Style plain{};
-  const Style label = severityStyle(Severity::Note);
-
-  if (event.kind == EventKind::Text) {
-    const bool ok = event.escape ? writeEscaped(writer, event.text, event.style) : writer.put(event.text, event.style);
-    return ok ? WriteResult::Written : fail();
   }
 
-  if (event.kind == EventKind::Heading) {
-    const Style severity = severityStyle(event.severity);
-    bool ok = writer.put(severityName(event.severity), severity);
-    ok = ok and writeCode(writer, event.code, severity);
-    ok = ok and writer.put(": ", plain) and writeEscaped(writer, event.text, event.style) and
-         writer.put("\n", plain);
-    if (not ok)
-      return fail();
+  if (event.kind != EventKind::Text) {
     state.started = true;
-    state.section = Section::Heading;
-    return WriteResult::Written;
+    state.section = sectionOf(event.kind);
   }
-
-  const Section target = sectionOf(event.kind);
-  bool ok = true;
-  if (target > state.section and not(target == Section::Context and state.section == Section::Heading))
-    ok = writer.put("\n", plain);
-
-  switch (event.kind) {
-    case EventKind::Context:
-      ok = ok and writer.put("  ", plain) and writer.put("-->", label) and writer.put(" ", plain) and
-           writeEscaped(writer, event.text, event.style);
-      break;
-    case EventKind::Field:
-      ok = ok and writer.put("  ", plain) and writeEscaped(writer, event.key, plain) and
-           writer.put(": ", plain) and writeEscaped(writer, event.text, event.style);
-      break;
-    case EventKind::Note:
-      ok = ok and writer.put("   ", plain) and writer.put("= note:", label) and writer.put(" ", plain) and
-           writeEscaped(writer, event.text, event.style);
-      break;
-    case EventKind::Help:
-      ok = ok and writer.put("   ", plain) and writer.put("= help:", label) and writer.put(" ", plain) and
-           writeEscaped(writer, event.text, event.style);
-      break;
-    default: std::unreachable();
-  }
-  ok = ok and writer.put("\n", plain);
-  if (not ok)
-    return fail();
-
-  state.section = target;
   return WriteResult::Written;
 }
 
-/// Encodes style transitions as SGR sequences around the sink's plain bytes. All state lives in `RenderState`.
+/// Returns every attribute and colour to the terminal default.
+inline constexpr std::string_view resetSequence = "\x1b[0m";
+/// Four attributes of four bytes each and two RGB colours of nineteen bytes each.
+inline constexpr usize maxSgrBytes = (4 * 4) + (2 * 19);
+/// SGR parameters introducing an extended foreground or background colour.
+inline constexpr u8 foregroundParameter = 38;
+inline constexpr u8 backgroundParameter = 48;
+
+/// Owned SGR bytes selecting one complete style.
+using SgrSequence = std::inplace_vector<char, maxSgrBytes>;
+
+constexpr auto appendColor(SgrSequence &out, const TerminalColor &color, const u8 parameter) -> void {
+  using namespace std::string_view_literals;
+  if (color.kind == ColorKind::Default)
+    return;
+
+  out.append_range("\x1b["sv);
+  out.append_range(encodeDecimal(parameter));
+  if (color.kind == ColorKind::Indexed) {
+    out.append_range(";5;"sv);
+    out.append_range(encodeDecimal(color.index));
+  } else {
+    out.append_range(";2"sv);
+    for (const u8 channel : {color.rgb.red, color.rgb.green, color.rgb.blue}) {
+      out.push_back(';');
+      out.append_range(encodeDecimal(channel));
+    }
+  }
+  out.push_back('m');
+}
+
+/// Complete style as consecutive SGR sequences: bold 1, dim 2, italic 3, underline 4, foreground,
+/// background.
+[[nodiscard]] constexpr auto encodeSgr(const Style &style) -> SgrSequence {
+  using namespace std::string_view_literals;
+  const std::array attributes{std::pair{style.bold, "\x1b[1m"sv},
+      std::pair{style.dim, "\x1b[2m"sv},
+      std::pair{style.italic, "\x1b[3m"sv},
+      std::pair{style.underline, "\x1b[4m"sv}};
+
+  SgrSequence out;
+  for (const auto &[enabled, sequence] : attributes) {
+    if (enabled)
+      out.append_range(sequence);
+  }
+  appendColor(out, style.foreground, foregroundParameter);
+  appendColor(out, style.background, backgroundParameter);
+  return out;
+}
+
+/// Encodes style transitions as SGR sequences around the sink's plain bytes. All state lives in
+/// `RenderState`.
 template <TextSink Sink>
 class AnsiWriter final {
 public:
   constexpr AnsiWriter(Sink &sink, RenderState &state) noexcept
-      : sink_(sink)
-      , state_(state)
-      , ansi_(state.policy.presentation == Presentation::Terminal and state.policy.color != ColorMode::Never) {}
+      : sink_(std::addressof(sink))
+      , state_(std::addressof(state))
+      , ansi_(
+            state.policy.presentation == Presentation::Terminal and state.policy.color != ColorMode::Never) {
+  }
 
   constexpr auto put(const std::string_view text, const Style &style) -> bool {
     if (text.empty())
       return true;
-    if (ansi_ and style != state_.activeStyle) {
-      if (state_.activeStyle != Style{} and not sink_.write(resetSequence))
+    if (ansi_ and style != state_->activeStyle) {
+      if (not finish())
         return false;
       if (style != Style{}) {
-        std::array<char, maxSgrBytes> buffer{};
-        const usize length = encodeSgr(style, buffer);
-        if (not sink_.write(std::string_view{buffer.data(), length}))
+        const SgrSequence sequence = encodeSgr(style);
+        if (not sink_->write(std::string_view{sequence}))
           return false;
       }
-      state_.activeStyle = style;
+      state_->activeStyle = style;
     }
-    return sink_.write(text);
+    return sink_->write(text);
   }
 
-  /// Emits the final reset when a non-default style is still active.
+  /// Emits the reset when a non-default style is still active.
   constexpr auto finish() -> bool {
-    if (state_.activeStyle == Style{})
+    if (state_->activeStyle == Style{})
       return true;
-    if (not sink_.write(resetSequence))
+    if (not sink_->write(resetSequence))
       return false;
-    state_.activeStyle = Style{};
+    state_->activeStyle = Style{};
     return true;
   }
 
-  static constexpr std::string_view resetSequence = "\x1b[0m";
-
 private:
-  static constexpr usize maxSgrBytes = 4 * 4 + 2 * 19; // four attributes, two RGB colours
-
-  static constexpr auto appendNumber(std::array<char, maxSgrBytes> &out, usize &at, const u8 value) noexcept
-      -> void {
-    std::array<char, maxU64Digits> digits{};
-    const usize count = encodeDecimal(value, digits);
-    for (usize index{}; index < count; ++index)
-      out[at++] = digits[index];
-  }
-
-  static constexpr auto appendSequence(std::array<char, maxSgrBytes> &out,
-      usize &at,
-      const std::string_view fixed) noexcept -> void {
-    for (const char character : fixed)
-      out[at++] = character;
-  }
-
-  static constexpr auto appendColor(std::array<char, maxSgrBytes> &out,
-      usize &at,
-      const TerminalColor &color,
-      const u8 base) noexcept -> void {
-    if (color.kind == ColorKind::Default)
-      return;
-    appendSequence(out, at, "\x1b[");
-    appendNumber(out, at, base);
-    if (color.kind == ColorKind::Indexed) {
-      appendSequence(out, at, ";5;");
-      appendNumber(out, at, color.index);
-    } else {
-      appendSequence(out, at, ";2;");
-      appendNumber(out, at, color.rgb.red);
-      appendSequence(out, at, ";");
-      appendNumber(out, at, color.rgb.green);
-      appendSequence(out, at, ";");
-      appendNumber(out, at, color.rgb.blue);
-    }
-    appendSequence(out, at, "m");
-  }
-
-  /// Complete style as consecutive SGR sequences: bold 1, dim 2, italic 3, underline 4, foreground, background.
-  static constexpr auto encodeSgr(const Style &style, std::array<char, maxSgrBytes> &out) noexcept -> usize {
-    usize at{};
-    if (style.bold)
-      appendSequence(out, at, "\x1b[1m");
-    if (style.dim)
-      appendSequence(out, at, "\x1b[2m");
-    if (style.italic)
-      appendSequence(out, at, "\x1b[3m");
-    if (style.underline)
-      appendSequence(out, at, "\x1b[4m");
-    appendColor(out, at, style.foreground, 38); // NOLINT(readability-magic-numbers)
-    appendColor(out, at, style.background, 48); // NOLINT(readability-magic-numbers)
-    return at;
-  }
-
-  Sink &sink_;
-  RenderState &state_;
+  Sink *sink_;
+  RenderState *state_;
   bool ansi_;
 };
 

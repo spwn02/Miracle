@@ -63,17 +63,31 @@ struct Style final {
   constexpr auto operator<=>(const Style &) const noexcept -> std::strong_ordering = default;
 };
 
+} // namespace Miracle::format
+
+namespace Miracle::format {
+
+/// Indices of the bright half of the 16-colour terminal palette used for severities.
+inline constexpr u8 brightBlack = 8;
+inline constexpr u8 brightRed = 9;
+inline constexpr u8 brightYellow = 11;
+inline constexpr u8 brightCyan = 14;
+
+} // namespace Miracle::format
+
+export namespace Miracle::format {
+
 /// Returns the style associated with the specified diagnostic severity.
 [[nodiscard]] constexpr auto severityStyle(const Severity severity) noexcept -> Style {
-  // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers)
-  switch (severity) {
-    case Severity::Debug: return Style{.foreground = TerminalColor::indexed(8), .dim = true};
-    case Severity::Note: return Style{.foreground = TerminalColor::indexed(14), .bold = true};
-    case Severity::Warning: return Style{.foreground = TerminalColor::indexed(11), .bold = true};
-    case Severity::Error: return Style{.foreground = TerminalColor::indexed(9), .bold = true};
-  }
-  // NOLINTEND(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers)
-  std::unreachable();
+  return match (severity) -> Style {
+    using enum Severity;
+
+    case Debug => Style{.foreground = TerminalColor::indexed(brightBlack), .dim = true};
+    case Note => Style{.foreground = TerminalColor::indexed(brightCyan), .bold = true};
+    case Warning => Style{.foreground = TerminalColor::indexed(brightYellow), .bold = true};
+    case Error => Style{.foreground = TerminalColor::indexed(brightRed), .bold = true};
+    case _ => std::unreachable();
+  };
 }
 
 } // namespace Miracle::format

@@ -29,10 +29,8 @@ consteval auto staticStringError(StaticStringError error) -> std::string_view {
       std::define_static_array(std::meta::enumerators_of(^^StaticStringError))) {
     if ([:enumerator:] == error) {
       constexpr std::meta::info annotation = std::meta::annotations_of(enumerator).front();
-      using Annotation = std::remove_cvref_t<typename[:std::meta::type_of(annotation):]>;
-      constexpr Annotation diagnostics = std::meta::extract<Annotation>(std::meta::constant_of(annotation));
-      constexpr const Annotation *stored = std::define_static_object(diagnostics);
-      return stored->view();
+      constexpr auto message = std::meta::extract<format::Message>(std::meta::constant_of(annotation));
+      return message.view();
     }
   }
   std::unreachable();

@@ -4,79 +4,79 @@ import std;
 import Miracle.Numeric;
 
 import :Style;
-import :Text;
 
-// NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)
+namespace Miracle::format {
+
+/// Copies `bytes` into static storage. The result keeps interior NULs and is NUL-terminated at `size()`.
+[[nodiscard]] consteval auto promote(const std::string_view bytes) -> std::string_view {
+  return std::string_view{std::define_static_string(bytes), bytes.size()};
+}
+
+} // namespace Miracle::format
+
 export namespace Miracle::format {
 
-/// Owns up to `Characters` text bytes plus one `Style`. Embeds no ANSI; `data()` and `view()` are plain text.
-template <usize Characters>
-class Fragment final {
-public:
-  /// Copies a string literal up to its first NUL; a literal with an interior NUL is shortened there.
-  constexpr Fragment(const char (&text)[Characters + 1], const Style style = {}) noexcept // NOLINT
-      : style_(style) {
-    const std::string_view content = literalView(text);
-    std::ranges::copy(content, text_.begin());
-    length_ = content.size();
+/// Compile-time text with one `Style`. The bytes live in static storage, so a fragment never dangles. Embeds
+/// no ANSI; `data()` and `view()` are plain text.
+///
+/// The members are public so the type stays structural; treat them as read-only and use the accessors.
+struct Fragment final {
+  /// Owned bytes.
+  std::string_view bytes;
+  /// Style of the whole fragment.
+  Style appearance;
+
+  /// Copies C text: the bytes before the first NUL.
+  consteval Fragment(const char *text, const Style style = {})
+      : bytes(promote(text))
+      , appearance(style) {
   }
 
-  /// Copies exactly `Characters` bytes, including embedded NULs.
-  constexpr Fragment(const std::array<char, Characters> &text, const Style style = {}) noexcept // NOLINT
-      : text_(text)
-      , length_(Characters)
-      , style_(style) {}
+  /// Copies exactly the bytes of `text`, including embedded NULs.
+  consteval Fragment(const std::string_view text, const Style style = {})
+      : bytes(promote(text))
+      , appearance(style) {
+  }
+
+  /// Copies exactly the bytes of `text`, including embedded NULs.
+  consteval Fragment(const std::span<const char> text, const Style style = {})
+      : Fragment(std::string_view{text.data(), text.size()}, style) {
+  }
 
   /// Returns the number of owned bytes.
   [[nodiscard]] constexpr auto size() const noexcept -> usize {
-    return length_;
+    return bytes.size();
   }
 
-  /// Returns the owned bytes; not NUL-terminated.
+  /// Returns the owned bytes, NUL-terminated at `size()`.
   [[nodiscard]] constexpr auto data() const noexcept -> const char * {
-    return text_.data();
+    return bytes.data();
   }
 
-  /// Returns the owned bytes as a view that borrows this fragment.
+  /// Returns the owned bytes.
   [[nodiscard]] constexpr auto view() const noexcept -> std::string_view {
-    return {text_.data(), length_};
+    return bytes;
   }
 
   /// Returns the style associated with the whole fragment.
   [[nodiscard]] constexpr auto style() const noexcept -> const Style & {
-    return style_;
+    return appearance;
   }
-
-private:
-  std::array<char, Characters> text_{};
-  usize length_{};
-  Style style_{};
 };
 
-template <usize N>
-Fragment(const char (&)[N], Style = {}) -> Fragment<N - 1>;
-
-template <usize N>
-Fragment(const std::array<char, N> &, Style = {}) -> Fragment<N>;
-
-/// Constructs a fragment from a string literal; the terminating NUL is not stored.
-template <usize N>
-[[nodiscard]] constexpr auto fragment(const char (&text)[N], const Style style = {}) noexcept -> Fragment<N - 1> {
-  return Fragment<N - 1>{text, style};
+/// Constructs a fragment from C text: the bytes before the first NUL.
+[[nodiscard]] consteval auto fragment(const char *text, const Style style = {}) -> Fragment {
+  return Fragment{text, style};
 }
 
-/// Constructs a fragment from exactly `N` bytes, including embedded NULs.
-template <usize N>
-[[nodiscard]] constexpr auto fragment(const std::array<char, N> &text, const Style style = {}) noexcept
-    -> Fragment<N> {
-  return Fragment<N>{text, style};
+/// Constructs a fragment from exactly the bytes of `text`, including embedded NULs.
+[[nodiscard]] consteval auto fragment(const std::span<const char> text, const Style style = {}) -> Fragment {
+  return Fragment{text, style};
 }
 
-/// Clarity alias for `fragment(literal, style)`.
-template <usize N>
-[[nodiscard]] constexpr auto styled(const char (&text)[N], const Style style) noexcept -> Fragment<N - 1> {
-  return Fragment<N - 1>{text, style};
+/// Clarity alias for `fragment(text, style)`.
+[[nodiscard]] consteval auto styled(const char *text, const Style style) -> Fragment {
+  return Fragment{text, style};
 }
 
 } // namespace Miracle::format
-// NOLINTEND(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)

@@ -457,7 +457,7 @@ template <BasicStaticString Name, class... Options>
 template <class T>
 concept Feature = requires {
   { T::name.view() } -> std::same_as<std::string_view>;
-  { T::description.view() } -> std::same_as<std::string_view>;
+  { T::description } -> std::convertible_to<std::string_view>;
   { T::version } -> std::convertible_to<Version>;
   { T::featureKind } -> std::convertible_to<FeatureKind>;
   { T::enabledByDefault } -> std::convertible_to<bool>;

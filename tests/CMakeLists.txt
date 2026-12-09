@@ -338,47 +338,43 @@ miracle_add_compile_fail_test(
 miracle_add_compile_fail_test(
   DiagnosticEmptyPrefix compile-fail/diagnostic-empty-prefix.cpp
   "because 'EmptyPrefix' does not satisfy 'DiagnosticCode'")
+# TEST-REC-MSG-004: every illegal section transition is a compile error naming the grammar check.
 miracle_add_compile_fail_test(
   FormatOrderFieldAfterNote compile-fail/format-order-field-after-note.cpp
-  "no matching member function for call to 'field'")
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   FormatOrderContextAfterNote compile-fail/format-order-context-after-note.cpp
-  "no matching member function for call to 'context'")
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   FormatOrderSecondContext compile-fail/format-order-second-context.cpp
-  "no matching member function for call to 'context'")
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   FormatOrderNoteAfterHelp compile-fail/format-order-note-after-help.cpp
-  "no matching member function for call to 'note'")
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   FormatEmptyFieldKey compile-fail/format-empty-field-key.cpp
-  "no matching member function for call to 'field'")
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   FormatAppendToDiagnostic compile-fail/format-append-to-diagnostic.cpp
-  "no matching member function for call to 'append'")
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   FormatStaticAssertMessage compile-fail/format-static-assert-message.cpp
   "static assertion failed: error[FMT007]: bad Iter pipeline")
 miracle_add_compile_fail_test(
+  FormatUnterminatedArray compile-fail/format-unterminated-array.cpp
+  "read of dereferenced one-past-the-end pointer is not allowed")
+miracle_add_compile_fail_test(
   FormatStyledRuntimeView compile-fail/format-styled-runtime-view.cpp
-  "no matching function for call to 'styled'")
+  "no viable conversion from 'const std::string_view'")
 miracle_add_compile_fail_test(
   FormatFragmentRuntimeView compile-fail/format-fragment-runtime-view.cpp
-  "no matching function for call to 'fragment'")
+  "call to consteval function 'Miracle::format::fragment' is not a constant expression")
 miracle_add_compile_fail_test(
   FormatOrderFieldAfterHelp compile-fail/format-order-field-after-help.cpp
-  "no matching member function for call to 'field'")
-miracle_add_compile_fail_test(
-  FormatCapacityOverflow
-  compile-fail/format-capacity-overflow.cpp
-  "format::Message capacity must leave room for the terminating NUL without wrapping"
-)
+  "non-constexpr function 'formatOrderViolated' cannot be used")
 miracle_add_compile_fail_test(
   ColorBraceNarrowing compile-fail/color-brace-narrowing.cpp
   "cannot be narrowed")
-miracle_add_compile_fail_test(
-  FormatMessageDanglingStorage compile-fail/format-message-dangling-storage.cpp
-  "pointer to subobject of 'message' is not a constant expression")
 
 miracle_add_compile_fail_test(
   StaticStringUnmatchedOpen

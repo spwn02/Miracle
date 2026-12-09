@@ -24,16 +24,16 @@ static_assert(orange.toHex() == 0xFF9F43U);
 |---|---|
 | `Severity`, `ColorMode`, `Presentation` | one definition, in namespace `Miracle`; `Diagnostics` re-exports them |
 | `format::TerminalColor`, `format::Style` | default / indexed 0-255 / RGB colour plus bold, dim, italic, underline; no ANSI bytes |
-| `format::Fragment<N>`, `fragment()`, `styled()` | exactly `N` owned bytes plus a style; built from a string literal or `std::array<char, N>` |
-| `format::Code<P, W>`, `code<W>()` | `ITR004`-style code, zero-padded to at least `W` digits, never truncated |
-| `format::Message<C, R, D, S>` | immutable owned text plus style spans; every extension returns a new type with inferred capacity |
+| `format::Fragment`, `fragment()`, `styled()` | compile-time text in static storage plus a style; built from C text, `std::string_view` or `std::span<const char>` |
+| `format::CodeView`, `code(prefix, number, minimumDigits = 3)` | `ITR004`-style code, zero-padded to at least `minimumDigits`, never truncated; borrows the prefix |
+| `format::Message` | immutable text plus style spans in static storage; every extension returns a new value of the same type |
 | `format::RenderPolicy`, `render()`, `renderTo()` | plain or ANSI rendering of a message |
-| `format::Event`, `emit()`, `finish()`, `RenderState`, `TextSink`, `WriteResult`, `CodeView`, `Section` | runtime event writer used by `Diagnostics`; one layout and one SGR encoder |
+| `format::Event`, `emit()`, `finish()`, `RenderState`, `TextSink`, `WriteResult`, `Section` | runtime event writer used by `Diagnostics`; one layout and one SGR encoder |
 | `Event::escape`, `severityStyle()` | runtime renderers with their own layout (`Error::display`, `Miracle.Diagnostics`) emit `Text` events through `emit`/`finish`; `escape` routes untrusted text through the one encoder, `severityStyle` gives the severity colour |
 
 ```cpp
 constexpr auto message =
-    format::Message{Severity::Error, format::code<3>("ITR", 4), "callable cannot accept sequence element"}
+    format::Message{Severity::Error, format::code("ITR", 4), "callable cannot accept sequence element"}
         .context("Iter::map")
         .field("element", format::fragment("std::tuple<int, float>"))
         .note("direct call, tuple expansion and reflected aggregate expansion failed")
@@ -41,13 +41,14 @@ constexpr auto message =
 static_assert(false, message);  // the compiler prints the authored body
 ```
 
-Rules the types enforce:
+Rules the module enforces:
 
-- A message never owns more than it needs: capacity and style-run bounds are deduced from literal extents (a `char[N]` is read as C text: content ends at the first NUL and never exceeds `N - 1` bytes; exact bytes use `fragment(std::array<char, N>)`), and type-level additions are overflow-checked.
+- `Message` and `Fragment` are built only during constant evaluation. Their bytes are promoted to static storage, so neither needs a capacity or can dangle, and both remain structural (annotation values, `static_assert` messages). A `const char *` or literal is read as C text up to the first NUL; an unterminated array is a compile error; exact bytes use `std::string_view` or `std::span<const char>`.
 - `data()` and `view()` are always plain text. ANSI appears only when rendering with `Presentation::Terminal` and a `ColorMode` other than `Never`; every styled run ends in a reset.
-- Diagnostic mode follows heading, optional single context, fields, notes, help. Moving backwards is a constraint failure, not a runtime error. The context line hugs the heading; later sections are preceded by one blank line; the message ends with exactly one LF.
+- Diagnostic mode follows heading, optional single context, fields, notes, help. Moving backwards is a compile error naming `formatOrderViolated`; it is not visible to `requires`. The context line hugs the heading; later sections are preceded by one blank line; the message ends with exactly one LF.
 - Control bytes in headings, context, field keys and values, notes and help are escaped (`\n`, `\r`, `\t`, `\0`, `\xNN`); `Text` events and `append` keep their bytes verbatim.
-- Runtime strings never become a `Message`. Dynamic text flows through `emit()` with `std::string_view`; a failing sink makes the state permanently failed and returns `WriteResult::SinkFailed`.
+- Runtime values (strings, styles, integers) never become a `Message`. Dynamic text flows through `emit()` with `std::string_view`; a failing sink makes the state permanently failed and returns `WriteResult::SinkFailed`.
+- Each extension rebuilds the whole message during constant evaluation, so very long append chains inside one constant expression can exceed the compiler step limit.
 - No `std::formatter`, no `{}` grammar, no floating-point formatting. Render functions are not `noexcept`.
 
 ## Diagnostic code domains

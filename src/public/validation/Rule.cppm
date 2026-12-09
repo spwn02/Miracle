@@ -94,7 +94,7 @@ consteval auto adaptiveInvoke(R rule,
     else {
       constexpr auto ruleName = meta::displayStringOf(^^R);
       constexpr auto message =
-          format::message("Unsupported Validation rule interface: ").append<ruleName.size()>(ruleName.data());
+          format::message("Unsupported Validation rule interface: ").append(ruleName);
       static_assert(false, message);
     }
   } catch (const std::meta::exception &exception) {

@@ -8,7 +8,7 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ### Added
 
-- Added the standalone `Miracle.Color` (checked sRGB8, strict `#RGB`/`#RRGGBB` parsing, HSV conversion) and `Miracle.Format` (inferred-capacity `Message`, styled `Fragment`, typed `Code`, event/sink protocol with one shared layout and ANSI encoder) modules; `Severity`, `ColorMode` and `Presentation` moved to `Miracle`/Format.
+- Added the standalone `Miracle.Color` (checked sRGB8, strict `#RGB`/`#RRGGBB` parsing, HSV conversion) and `Miracle.Format` (compile-time `Message` and styled `Fragment` in static storage, `CodeView`/`code()`, event/sink protocol with one shared layout and ANSI encoder) modules; `Severity`, `ColorMode` and `Presentation` moved to `Miracle`/Format.
 - Split the monolithic `Miracle` module into independently importable named modules (`Miracle.Diagnostics`, `Error`, `Panic`, `Fs`, `Concepts`, `Memory`, `Profiling`, `Debug`, `Bitflags`, `Iter`, …) behind the unchanged `import Miracle;` umbrella; `Miracle.Iter` and the Meta Query implementation are decomposed into acyclic interface partitions.
 - Added lazy `Iter` pipelines with universal range/integer/Option/Result construction, adaptive tuple/reflected-aggregate callable invocation, positional slicing, Rust-inspired adaptors and terminals, and standard-range capability preservation.
 - Added standard-backed `empty`, `once`, `repeat`, and `repeatN` Iter sources plus allocation-free `onceWith`, `repeatWith`, `fromFn`, and `successors` generated sources.
@@ -31,8 +31,8 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 - Moved the language baseline to C++29 (work in progress) and promoted the immutable reference-toolchain baseline to `cxx29-2026.12.01.1` (`26d881b3f3769abc6b0482ff6bf5b90073355d70`). Toolchain variables are now `CXX29_*`; CMake language level stays `26`, which the toolchain retargets at `-std=c++29`.
 - Miracle-authored hard errors in Feature (`FEA001-012`) and Iter (`ITR001-007`) are now Format-authored `error[CODE]: summary` messages with context and type fields; wording is unchanged. `Miracle.Iter` and `Miracle.Feature` now import `Miracle.Format`. See `docs/FORMAT.md`.
-- `format::Message::append(integer)` rejects integers wider than 64 bits (would have been truncated); `Message` rejects a type-level capacity that would wrap `Capacity + 1`.
-- Format literal overloads (`Message`, `Fragment`, `Code`, section methods) read a `char[N]` as C text: content ends at the first NUL and never exceeds `N - 1` bytes (INV-REC-CAP-003); exact byte arrays use `fragment(std::array<char, N>)`.
+- `format::Message::append(integer)` rejects integers wider than 64 bits (would have been truncated).
+- Format `Message`, `Fragment` and section methods read a `const char *` as C text up to the first NUL, and an unterminated array is a compile error; exact bytes use `std::string_view` or `std::span<const char>`.
 - `BasicStaticString` and `staticFormat` hard failures now report Format-authored messages (`error[SSTR001]`–`error[SSTR004]`) with the same summary text; `Miracle.StaticString` imports `Miracle.Format`.
 - `Error::display` now renders through the shared Format ANSI encoder; coloured chain labels emit `ESC[38;5;3m` instead of `ESC[33m` (same colour on 256-colour terminals).
 - Promoted the immutable reference-toolchain baseline to `cxx26-2026.10.27` (`b56ae4e61cf1f46495f0fb08f2b9fc270aad162c`).

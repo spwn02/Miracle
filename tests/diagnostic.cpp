@@ -172,7 +172,7 @@ constexpr RenderOptions plainCompact{
       format::Message{Severity::Warning, format::code("E", 42), "annotated failure"};
   Switch::check(render(Diagnostic::warning(Code::Annotated), plainCompact) == compileTime.view());
 
-  constexpr auto wide = format::Message{Severity::Note, format::code<3>("L", 1234), "Value"};
+  constexpr auto wide = format::Message{Severity::Note, format::code("L", 1234, 3), "Value"};
   Switch::check(render(Diagnostic::note(LargeCode::Value), plainCompact) == wide.view());
 
   constexpr auto prefixless = format::Message{Severity::Debug, format::code("", 4), "Value"};

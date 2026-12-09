@@ -10,42 +10,20 @@ import :Code;
 import :Text;
 import :Emit;
 
-// NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)
 namespace Miracle::format {
 
-/// Reaching this means a type-level capacity bound was wrong. During constant evaluation it is a compile
-/// error; at run time it traps. It never writes out of bounds.
-[[noreturn]] constexpr auto capacityViolated() noexcept -> void {
-  __builtin_trap();
+/// Deliberately not `constexpr`: reaching it during constant evaluation rejects a message that violates the
+/// diagnostic grammar, and the compiler names this function.
+[[noreturn]] inline auto formatOrderViolated() noexcept -> void {
+  std::abort();
 }
 
-/// Overflow-checked static addition for type-level capacities.
-[[nodiscard]] consteval auto checkedAdd(const usize lhs, const usize rhs) -> usize {
-  if (rhs > std::numeric_limits<usize>::max() - lhs)
-    capacityViolated(); // not a constant expression: a wrapped bound must never become a tiny buffer
-  return lhs + rhs;
-}
-
-/// Worst-case bytes of a heading: severity word, optional `[code]`, `: `, escaped summary and the LF.
-[[nodiscard]] consteval auto headingCapacity(const usize prefixBytes,
-    const usize minimumDigits,
-    const usize summaryBytes) -> usize {
-  constexpr usize severityBytes = 7; // "warning"
-  usize total = severityBytes;
-  if (prefixBytes > 0)
-    total = checkedAdd(total, 2 + escapedBound(prefixBytes) + std::max(minimumDigits, maxU64Digits));
-  return checkedAdd(checkedAdd(total, 2 + 1), escapedBound(summaryBytes));
-}
-
-/// Worst-case bytes of one grammar line with `bodyBytes` escaped body bytes and `fixedBytes` of layout.
-[[nodiscard]] consteval auto lineCapacity(const usize fixedBytes, const usize bodyBytes) -> usize {
-  return checkedAdd(fixedBytes, escapedBound(bodyBytes));
-}
-
-// Fixed layout bytes per line, including the optional blank separator and the LF.
-inline constexpr usize contextFixedBytes = 1 + 2 + 3 + 1 + 1; // "\n" "  " "-->" " " ... "\n"
-inline constexpr usize fieldFixedBytes = 1 + 2 + 2 + 1;       // "\n" "  " ... ": " ... "\n"
-inline constexpr usize noteFixedBytes = 1 + 3 + 7 + 1 + 1;    // "\n" "   " "= note:" " " ... "\n"
+/// Integers with a decimal spelling: at most 64 bits wide, neither `bool` nor a character type.
+template <class T>
+concept DecimalInteger =
+    std::integral<T> and sizeof(T) <= sizeof(u64) and not std::same_as<T, bool> and
+    not std::same_as<T, char> and not std::same_as<T, wchar_t> and not std::same_as<T, char8_t> and
+    not std::same_as<T, char16_t> and not std::same_as<T, char32_t>;
 
 } // namespace Miracle::format
 
@@ -64,334 +42,160 @@ struct StyleSpan final {
   constexpr auto operator<=>(const StyleSpan &) const noexcept -> std::strong_ordering = default;
 };
 
-/// Immutable compile-time message: owned plain text plus style ranges. Extending a message returns a new
-/// value of a larger type and leaves the original unchanged. `Capacity` and `Runs` are inferred upper bounds,
-/// never supplied by callers. In diagnostic mode (`Diagnostic`), `Current` records the last completed section
-/// and the grammar can only advance.
+} // namespace Miracle::format
+
+namespace Miracle::format {
+
+/// Span writer accumulating a message under construction, so the compile-time path runs the same layout code
+/// as the sink path.
+struct MessageBuilder final {
+  std::string text;
+  std::vector<StyleSpan> runs;
+
+  constexpr auto put(const std::string_view bytes, const Style &style) -> bool {
+    if (bytes.empty())
+      return true;
+    const usize begin = text.size();
+    text += bytes;
+
+    if (style == Style{})
+      return true;
+    if (not runs.empty() and runs.back().end == begin and runs.back().style == style)
+      runs.back().end = text.size();
+    else
+      runs.push_back(StyleSpan{.begin = begin, .end = text.size(), .style = style});
+    return true;
+  }
+};
+
+} // namespace Miracle::format
+
+export namespace Miracle::format {
+
+/// Immutable compile-time message: plain text plus style ranges, both in static storage. Extending a message
+/// returns a new value and leaves the original unchanged. A message that starts with a heading is a
+/// diagnostic: `section` records the last completed section and the grammar can only advance. A violation is
+/// a compile error.
 ///
-/// The text and run storage are public so the type stays a structural literal type usable as a reflection
-/// annotation value; treat them as read-only and use `view()`, `data()` and `styles()`.
-template <usize Capacity, usize Runs, bool Diagnostic = false, Section Current = Section::Plain>
+/// The members are public so the type stays structural, usable as a reflection annotation value; treat them
+/// as read-only and use `view()`, `data()` and `styles()`.
 struct Message final {
-  static_assert(Capacity < std::numeric_limits<usize>::max(),
-      "format::Message capacity must leave room for the terminating NUL without wrapping");
+  /// Plain text, NUL-terminated at its size; interior NULs are legal.
+  std::string_view content;
+  /// Style ranges.
+  std::span<const StyleSpan> runs;
+  /// Last completed section; `Plain` for ordinary text.
+  Section section{Section::Plain};
 
-  /// Plain text. `text[length] == '\0'`; interior NULs are legal.
-  std::array<char, Capacity + 1> text{};
-  /// Style ranges; the first `styleCount` entries are active.
-  std::array<StyleSpan, Runs> styleStorage{};
-  /// Number of active text bytes.
-  usize length{};
-  /// Number of active style ranges.
-  usize styleCount{};
-
-  /// Ordinary text from a string literal.
-  template <usize N>
-  constexpr Message(const char (&literal)[N]) noexcept // NOLINT
-    requires(not Diagnostic and N - 1 <= Capacity)
-  {
-    emitInto(*this, Event{.kind = EventKind::Text, .text = literalView(literal)}, RenderState{});
+  /// Ordinary text from C text.
+  consteval Message(const char *text) {
+    apply(Event{.kind = EventKind::Text, .text = text});
   }
 
-  /// Diagnostic heading from a severity, a code and a literal summary (rendered bold).
-  template <usize PrefixCharacters, usize MinDigits, usize N>
-  constexpr Message(const Severity severity,
-      const Code<PrefixCharacters, MinDigits> code,
-      const char (&summary)[N]) noexcept
-    requires(Diagnostic and Current == Section::Heading)
-  {
-    emitInto(*this,
-        Event{.kind = EventKind::Heading,
-            .text = literalView(summary),
-            .style = Style{.bold = true},
-            .severity = severity,
-            .code = code.codeView()},
-        RenderState{});
+  /// Diagnostic heading from a severity, a code and a summary rendered bold.
+  consteval Message(const Severity severity, const CodeView code, const char *summary)
+      : Message(severity, code, Fragment{summary, Style{.bold = true}}) {
   }
 
-  /// Diagnostic heading from a severity, a code and a styled summary fragment.
-  template <usize PrefixCharacters, usize MinDigits, usize N>
-  constexpr Message(const Severity severity,
-      const Code<PrefixCharacters, MinDigits> code,
-      const Fragment<N> summary) noexcept
-    requires(Diagnostic and Current == Section::Heading)
-  {
-    emitInto(*this,
-        Event{.kind = EventKind::Heading,
-            .text = summary.view(),
-            .style = summary.style(),
-            .severity = severity,
-            .code = code.codeView()},
-        RenderState{});
+  /// Diagnostic heading from a severity, a code and a styled summary.
+  consteval Message(const Severity severity, const CodeView code, const Fragment summary) {
+    apply(Event{.kind = EventKind::Heading,
+        .text = summary.view(),
+        .style = summary.style(),
+        .severity = severity,
+        .code = code});
   }
 
-  /// Returns the number of active bytes.
+  /// Returns the number of bytes.
   [[nodiscard]] constexpr auto size() const noexcept -> usize {
-    return length;
+    return content.size();
   }
 
-  /// Returns the plain text, NUL-terminated at `size()`. Never contains ANSI. Borrows this message.
+  /// Returns the plain text, NUL-terminated at `size()`. Never contains ANSI.
   [[nodiscard]] constexpr auto data() const noexcept -> const char * {
-    return text.data();
+    return content.data();
   }
 
-  /// Returns the plain text. Never contains ANSI. Borrows this message.
+  /// Returns the plain text. Never contains ANSI.
   [[nodiscard]] constexpr auto view() const noexcept -> std::string_view {
-    return {text.data(), length};
+    return content;
   }
 
-  /// Returns the active style ranges.
+  /// Returns the style ranges.
   [[nodiscard]] constexpr auto styles() const noexcept -> std::span<const StyleSpan> {
-    return {styleStorage.data(), styleCount};
+    return runs;
   }
 
-  /// Appends literal text byte-for-byte.
-  template <usize N>
-  [[nodiscard]] constexpr auto append(const char (&literal)[N]) const
-    requires(not Diagnostic)
-  {
-    using Result = Message<checkedAdd(Capacity, N - 1), Runs, false, Current>;
-    return extendWith<Result>(Event{.kind = EventKind::Text, .text = literalView(literal)});
+  /// Appends text byte-for-byte; an empty or default-styled fragment adds no style range.
+  [[nodiscard]] consteval auto append(const Fragment text) const -> Message {
+    return extended(Event{.kind = EventKind::Text, .text = text.view(), .style = text.style()});
   }
 
-  /// Appends literal text byte-for-byte.
-  template <usize N>
-  [[nodiscard]] constexpr auto append(const char *literal) const
-    requires(not Diagnostic)
-  {
-    using Result = Message<checkedAdd(Capacity, N - 1), Runs, false, Current>;
-    return extendWith<Result>(Event{.kind = EventKind::Text, .text = literalView<N>(literal)});
-  }
-
-  /// Appends a styled fragment byte-for-byte; an empty or default-styled fragment adds no style range.
-  template <usize N>
-  [[nodiscard]] constexpr auto append(const Fragment<N> fragment) const
-    requires(not Diagnostic)
-  {
-    using Result = Message<checkedAdd(Capacity, N), checkedAdd(Runs, 1), false, Current>;
-    return extendWith<Result>(
-        Event{.kind = EventKind::Text, .text = fragment.view(), .style = fragment.style()});
-  }
-
-  /// Appends the decimal spelling of a non-bool, non-character integer.
-  template <std::integral Integer>
-  [[nodiscard]] constexpr auto append(const Integer number) const
-    requires(not Diagnostic and sizeof(Integer) <= sizeof(u64) and not std::same_as<Integer, bool> and
-             not std::same_as<Integer, char> and not std::same_as<Integer, wchar_t> and
-             not std::same_as<Integer, char8_t> and not std::same_as<Integer, char16_t> and
-             not std::same_as<Integer, char32_t>)
-  {
-    using Unsigned = std::make_unsigned_t<Integer>;
-    constexpr usize digitBound = std::numeric_limits<Unsigned>::digits10 + 3;
-    using Result = Message<checkedAdd(Capacity, digitBound), Runs, false, Current>;
-
-    // Magnitude in the unsigned type through modular arithmetic: no `-min` overflow.
-    const bool negative = number < Integer{};
-    const auto magnitude = negative ? static_cast<Unsigned>(Unsigned{} - static_cast<Unsigned>(number))
-                                    : static_cast<Unsigned>(number);
-    std::array<char, maxU64Digits> digits{};
-    const usize count = encodeDecimal(static_cast<u64>(magnitude), digits);
-
+  /// Appends the decimal spelling of an integer.
+  template <DecimalInteger Integer>
+  [[nodiscard]] consteval auto append(const Integer number) const -> Message {
     std::array<char, maxU64Digits + 1> spelling{};
-    usize at{};
-    if (negative)
-      spelling[at++] = '-';
-    for (usize index{}; index < count; ++index)
-      spelling[at++] = digits[index];
-    return extendWith<Result>(Event{.kind = EventKind::Text, .text = std::string_view{spelling.data(), at}});
+    const auto result =
+        std::to_chars(std::to_address(spelling.begin()), std::to_address(spelling.end()), number);
+    return extended(Event{.kind = EventKind::Text, .text = std::string_view{spelling.data(), result.ptr}});
   }
 
   /// Adds the single `--> context` line, directly after the heading.
-  template <usize N>
-  [[nodiscard]] constexpr auto context(const char (&literal)[N]) const
-    requires(Diagnostic and Current == Section::Heading)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(contextFixedBytes, N - 1)),
-        checkedAdd(Runs, 2),
-        true,
-        Section::Context>;
-    return extendWith<Result>(Event{.kind = EventKind::Context, .text = literalView(literal)});
+  [[nodiscard]] consteval auto context(const Fragment text) const -> Message {
+    return extended(Event{.kind = EventKind::Context, .text = text.view(), .style = text.style()});
   }
 
-  /// Adds the single `--> context` line from a styled fragment, e.g. a reflected name copied into an owned
-  /// fragment.
-  template <usize N>
-  [[nodiscard]] constexpr auto context(const Fragment<N> fragment) const
-    requires(Diagnostic and Current == Section::Heading)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(contextFixedBytes, N)),
-        checkedAdd(Runs, 2),
-        true,
-        Section::Context>;
-    return extendWith<Result>(
-        Event{.kind = EventKind::Context, .text = fragment.view(), .style = fragment.style()});
-  }
-
-  /// Adds a `key: value` line. The key must be non-empty.
-  template <usize K, usize V>
-  [[nodiscard]] constexpr auto field(const char (&key)[K], const char (&value)[V]) const
-    requires(Diagnostic and Current <= Section::Fields and K > 1)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(fieldFixedBytes, K - 1 + V - 1)),
-        checkedAdd(Runs, 1),
-        true,
-        Section::Fields>;
-    return extendWith<Result>(
-        Event{.kind = EventKind::Field, .text = literalView(value), .key = literalView(key)});
-  }
-
-  /// Adds a `key: value` line with a styled value. The key must be non-empty.
-  template <usize K, usize V>
-  [[nodiscard]] constexpr auto field(const char (&key)[K], const Fragment<V> value) const
-    requires(Diagnostic and Current <= Section::Fields and K > 1)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(fieldFixedBytes, K - 1 + V)),
-        checkedAdd(Runs, 1),
-        true,
-        Section::Fields>;
-    return extendWith<Result>(Event{
-        .kind = EventKind::Field, .text = value.view(), .key = literalView(key), .style = value.style()});
+  /// Adds a `key: value` line. The key must be non-empty and is never styled.
+  [[nodiscard]] consteval auto field(const Fragment key, const Fragment value) const -> Message {
+    return extended(
+        Event{.kind = EventKind::Field, .text = value.view(), .key = key.view(), .style = value.style()});
   }
 
   /// Adds a `= note:` line.
-  template <usize N>
-  [[nodiscard]] constexpr auto note(const char (&literal)[N]) const
-    requires(Diagnostic and Current <= Section::Notes)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(noteFixedBytes, N - 1)),
-        checkedAdd(Runs, 2),
-        true,
-        Section::Notes>;
-    return extendWith<Result>(Event{.kind = EventKind::Note, .text = literalView(literal)});
-  }
-
-  /// Adds a `= note:` line from a styled fragment.
-  template <usize N>
-  [[nodiscard]] constexpr auto note(const Fragment<N> fragment) const
-    requires(Diagnostic and Current <= Section::Notes)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(noteFixedBytes, N)),
-        checkedAdd(Runs, 2),
-        true,
-        Section::Notes>;
-    return extendWith<Result>(
-        Event{.kind = EventKind::Note, .text = fragment.view(), .style = fragment.style()});
+  [[nodiscard]] consteval auto note(const Fragment text) const -> Message {
+    return extended(Event{.kind = EventKind::Note, .text = text.view(), .style = text.style()});
   }
 
   /// Adds a `= help:` line.
-  template <usize N>
-  [[nodiscard]] constexpr auto help(const char (&literal)[N]) const
-    requires(Diagnostic and Current <= Section::Help)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(noteFixedBytes, N - 1)),
-        checkedAdd(Runs, 2),
-        true,
-        Section::Help>;
-    return extendWith<Result>(Event{.kind = EventKind::Help, .text = literalView(literal)});
-  }
-
-  /// Adds a `= help:` line from a styled fragment.
-  template <usize N>
-  [[nodiscard]] constexpr auto help(const Fragment<N> fragment) const
-    requires(Diagnostic and Current <= Section::Help)
-  {
-    using Result = Message<checkedAdd(Capacity, lineCapacity(noteFixedBytes, N)),
-        checkedAdd(Runs, 2),
-        true,
-        Section::Help>;
-    return extendWith<Result>(
-        Event{.kind = EventKind::Help, .text = fragment.view(), .style = fragment.style()});
+  [[nodiscard]] consteval auto help(const Fragment text) const -> Message {
+    return extended(Event{.kind = EventKind::Help, .text = text.view(), .style = text.style()});
   }
 
 private:
-  template <usize C, usize R, bool D, Section S>
-  friend struct Message;
+  /// Runs `event` through the shared layout from this message's grammar position and promotes the result.
+  consteval auto apply(const Event &event) -> void {
+    MessageBuilder builder{.text = std::string{content}, .runs = {std::from_range, runs}};
+    RenderState state{.section = section, .started = section != Section::Plain};
+    if (layout(builder, state, event) != WriteResult::Written)
+      formatOrderViolated();
 
-  /// Message storage seen as a span writer, so the compile-time path runs the same layout code as the sink
-  /// path.
-  struct Writer final {
-    Message &target;
-
-    constexpr auto put(const std::string_view bytes, const Style &style) noexcept -> bool {
-      if (bytes.empty())
-        return true;
-      if (bytes.size() > Capacity - target.length)
-        return false;
-
-      const usize begin = target.length;
-      std::ranges::copy(bytes, target.text.begin() + static_cast<isize>(begin));
-      target.length += bytes.size();
-
-      if (style == Style{})
-        return true;
-      if (target.styleCount > 0) {
-        StyleSpan &last = target.styleStorage[target.styleCount - 1];
-        if (last.end == begin and last.style == style) {
-          last.end = target.length;
-          return true;
-        }
-      }
-      if (target.styleCount == Runs)
-        return false;
-      target.styleStorage[target.styleCount++] =
-          StyleSpan{.begin = begin, .end = target.length, .style = style};
-      return true;
-    }
-  };
-
-  constexpr Message() noexcept = default;
-
-  /// Runs `event` through the shared layout, starting from the grammar position `state` of the source
-  /// message.
-  static constexpr auto emitInto(Message &message, const Event &event, RenderState state) noexcept -> void {
-    Writer writer{message};
-    if (layout(writer, state, event) != WriteResult::Written)
-      capacityViolated();
+    content = promote(builder.text);
+    runs = std::define_static_array(builder.runs);
+    section = state.section;
   }
 
-  template <class Result>
-  [[nodiscard]] constexpr auto extendWith(const Event &event) const -> Result {
-    Result result{};
-    std::ranges::copy_n(text.begin(), static_cast<isize>(length), result.text.begin());
-    std::ranges::copy_n(styleStorage.begin(), static_cast<isize>(styleCount), result.styleStorage.begin());
-    result.length = length;
-    result.styleCount = styleCount;
-    Result::emitInto(result, event, RenderState{.section = Current, .started = Diagnostic});
+  [[nodiscard]] consteval auto extended(const Event &event) const -> Message {
+    Message result{*this};
+    result.apply(event);
     return result;
   }
 };
 
-template <usize N>
-Message(const char (&)[N]) -> Message<N - 1, 0>;
-
-template <usize P, usize W, usize N>
-Message(Severity, Code<P, W>, const char (&)[N])
-    -> Message<headingCapacity(P, W, N - 1), 2, true, Section::Heading>;
-
-template <usize P, usize W, usize N>
-Message(Severity, Code<P, W>, Fragment<N>) -> Message<headingCapacity(P, W, N), 2, true, Section::Heading>;
-
-/// Constructs an ordinary message from a literal.
-template <usize N>
-[[nodiscard]] constexpr auto message(const char (&text)[N]) noexcept -> Message<N - 1, 0> {
-  return Message<N - 1, 0>{text};
+/// Constructs an ordinary message from C text.
+[[nodiscard]] consteval auto message(const char *text) -> Message {
+  return Message{text};
 }
 
-/// Constructs a diagnostic message from a severity, a code and a literal summary.
-template <usize P, usize W, usize N>
-[[nodiscard]] constexpr auto message(const Severity severity,
-    const Code<P, W> code,
-    const char (&summary)[N]) noexcept {
+/// Constructs a diagnostic message from a severity, a code and a summary rendered bold.
+[[nodiscard]] consteval auto message(const Severity severity, const CodeView code, const char *summary)
+    -> Message {
   return Message{severity, code, summary};
 }
 
-/// Constructs a diagnostic message from a severity, a code and a styled summary fragment.
-template <usize P, usize W, usize N>
-[[nodiscard]] constexpr auto message(const Severity severity,
-    const Code<P, W> code,
-    const Fragment<N> summary) noexcept {
+/// Constructs a diagnostic message from a severity, a code and a styled summary.
+[[nodiscard]] consteval auto message(const Severity severity, const CodeView code, const Fragment summary)
+    -> Message {
   return Message{severity, code, summary};
 }
 
 } // namespace Miracle::format
-// NOLINTEND(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays)

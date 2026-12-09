@@ -55,3 +55,13 @@ Implementation choices confirmed by the owner (2026-11-26):
 - `Event::escape` is a public field of the exported `Event`; accepted.
 - `severityStyle` stays exported because Diagnostics span markers use it; accepted.
 - Implementation helpers are unexported declarations in the module namespace; no `detail` namespaces are used.
+
+## Amendment: non-template Format values (2026-12-04)
+
+Owner decision, superseding the type-inferred storage of this record and INV-REC-CAP-003:
+
+- `Message` and `Fragment` are single non-template structural types over `std::string_view` / `std::span` into static storage; `Code<P, W>` is removed in favour of `CodeView`. Capacity inference and its overflow checks no longer exist.
+- Grammar ordering is checked during constant evaluation instead of by constraints.
+- An unterminated character array is rejected instead of truncated to `N - 1` bytes.
+- Messages can no longer be extended with runtime values; runtime presentation goes through `emit`/`finish`.
+- The capacity-overflow and dangling-storage compile-fail fixtures are removed. `TEST-FMT-OVERFLOW-001` and `TEST-FMT-STATIC-003` are retired: there is no type-level capacity, and message storage is static by design.

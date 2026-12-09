@@ -3,7 +3,7 @@ import Miracle;
 
 using namespace Miracle;
 
-// §5.4 negative space: `fragment` exposes only literal and std::array overloads, never a runtime view.
+// §5.4 negative space: `fragment` is consteval, so a runtime view can never become a fragment.
 auto runtimeFragment(const std::string_view text) {
   return format::fragment(text);
 }
