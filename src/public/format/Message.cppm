@@ -2,6 +2,7 @@ export module Miracle.Format:Message;
 
 import std;
 import Miracle.Numeric;
+import Miracle.Concepts;
 
 import :Types;
 import :Style;
@@ -17,13 +18,6 @@ namespace Miracle::format {
 [[noreturn]] inline auto formatOrderViolated() noexcept -> void {
   std::abort();
 }
-
-/// Integers with a decimal spelling: at most 64 bits wide, neither `bool` nor a character type.
-template <class T>
-concept DecimalInteger =
-    std::integral<T> and sizeof(T) <= sizeof(u64) and not std::same_as<T, bool> and
-    not std::same_as<T, char> and not std::same_as<T, wchar_t> and not std::same_as<T, char8_t> and
-    not std::same_as<T, char16_t> and not std::same_as<T, char32_t>;
 
 } // namespace Miracle::format
 
@@ -132,7 +126,7 @@ struct Message final {
   }
 
   /// Appends the decimal spelling of an integer.
-  template <DecimalInteger Integer>
+  template <Numeric Integer>
   [[nodiscard]] consteval auto append(const Integer number) const -> Message {
     std::array<char, maxU64Digits + 1> spelling{};
     const auto result =

@@ -19,8 +19,7 @@ concept CompatibleRangeEndpoints =
 /// Finite half-open unit-stride integral interval `[start, stop)`.
 ///
 /// Reversed endpoints represent an empty interval; they never imply traverse iteration.
-template <class T>
-  requires RangeElement<T>
+template <RangeElement T>
 struct Range final {
   using Value = T;
   using Size = std::make_unsigned_t<T>;

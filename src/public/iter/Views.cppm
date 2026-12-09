@@ -262,44 +262,44 @@ template <std::ranges::view View>
 class Intersperse final {
   using Value = std::ranges::range_value_t<View>;
   using SourceReference = std::ranges::range_reference_t<View>;
-  static constexpr bool randomAccess_ =
+  static constexpr bool randomAccess =
       std::ranges::random_access_range<View> and std::ranges::sized_range<View>;
-  static constexpr bool stableReference_ = std::is_lvalue_reference_v<SourceReference>;
+  static constexpr bool stableReference = std::is_lvalue_reference_v<SourceReference>;
   using CommonReference = std::common_reference_t<SourceReference, const Value &>;
 
   class Iterator final {
   public:
-    using iterator_concept = std::conditional_t<randomAccess_,
+    using iterator_concept = std::conditional_t<randomAccess,
         std::random_access_iterator_tag,
         std::conditional_t<std::ranges::forward_range<View>,
             std::forward_iterator_tag,
             std::input_iterator_tag>>;
     using value_type = Value;
     using difference_type = std::ranges::range_difference_t<View>;
-    using reference = std::conditional_t<randomAccess_ and not stableReference_, Value, CommonReference>;
+    using reference = std::conditional_t<randomAccess and not stableReference, Value, CommonReference>;
 
     Iterator() = default;
 
     constexpr Iterator(Intersperse *parent, std::ranges::iterator_t<View> current)
-      requires(not randomAccess_)
+      requires(not randomAccess)
         : parent_(parent)
         , current_(std::move(current))
         , done_(current_ == std::ranges::end(parent_->view_)) {
     }
 
     constexpr Iterator(Intersperse *parent, difference_type position)
-      requires randomAccess_
+      requires randomAccess
         : parent_(parent)
         , position_(position) {
     }
 
     [[nodiscard]] constexpr auto operator*() const -> reference {
-      if constexpr (randomAccess_) {
+      if constexpr (randomAccess) {
         if (position_ % 2 != 0) {
           return parent_->separator_;
         }
         auto &&item = std::ranges::begin(parent_->view_)[position_ / 2];
-        if constexpr (stableReference_) {
+        if constexpr (stableReference) {
           return item;
         } else {
           return Value{std::forward<decltype(item)>(item)};
@@ -310,13 +310,13 @@ class Intersperse final {
     }
 
     [[nodiscard]] constexpr auto operator[](difference_type offset) const -> reference
-      requires randomAccess_
+      requires randomAccess
     {
       return *(*this + offset);
     }
 
     constexpr auto operator++() -> Iterator & {
-      if constexpr (randomAccess_) {
+      if constexpr (randomAccess) {
         ++position_;
       } else if (separatorNext_) {
         separatorNext_ = false;
@@ -332,7 +332,7 @@ class Intersperse final {
     }
 
     constexpr auto operator++(int) {
-      if constexpr (randomAccess_ or std::ranges::forward_range<View>) {
+      if constexpr (randomAccess or std::ranges::forward_range<View>) {
         auto previous = *this;
         ++*this;
         return previous;
@@ -342,59 +342,59 @@ class Intersperse final {
     }
 
     constexpr auto operator--() -> Iterator &
-      requires randomAccess_
+      requires randomAccess
     {
       --position_;
       return *this;
     }
     constexpr auto operator--(int) -> Iterator
-      requires randomAccess_
+      requires randomAccess
     {
       auto previous = *this;
       --*this;
       return previous;
     }
     constexpr auto operator+=(difference_type offset) -> Iterator &
-      requires randomAccess_
+      requires randomAccess
     {
       position_ += offset;
       return *this;
     }
     constexpr auto operator-=(difference_type offset) -> Iterator &
-      requires randomAccess_
+      requires randomAccess
     {
       position_ -= offset;
       return *this;
     }
 
     [[nodiscard]] friend constexpr auto operator+(Iterator iterator, difference_type offset) -> Iterator
-      requires randomAccess_
+      requires randomAccess
     {
       iterator += offset;
       return iterator;
     }
     [[nodiscard]] friend constexpr auto operator+(difference_type offset, Iterator iterator) -> Iterator
-      requires randomAccess_
+      requires randomAccess
     {
       return iterator + offset;
     }
     [[nodiscard]] friend constexpr auto operator-(Iterator iterator, difference_type offset) -> Iterator
-      requires randomAccess_
+      requires randomAccess
     {
       iterator -= offset;
       return iterator;
     }
     [[nodiscard]] friend constexpr auto operator-(const Iterator &left, const Iterator &right)
         -> difference_type
-      requires randomAccess_
+      requires randomAccess
     {
       return left.position_ - right.position_;
     }
 
     [[nodiscard]] friend constexpr auto operator==(const Iterator &left, const Iterator &right) -> bool
-      requires(randomAccess_ or std::ranges::forward_range<View>)
+      requires(randomAccess or std::ranges::forward_range<View>)
     {
-      if constexpr (randomAccess_) {
+      if constexpr (randomAccess) {
         return left.position_ == right.position_;
       } else {
         return left.current_ == right.current_ and left.separatorNext_ == right.separatorNext_;
@@ -402,14 +402,14 @@ class Intersperse final {
     }
 
     [[nodiscard]] friend constexpr auto operator<=>(const Iterator &left, const Iterator &right)
-      requires randomAccess_
+      requires randomAccess
     {
       return left.position_ <=> right.position_;
     }
 
     [[nodiscard]] friend constexpr auto operator==(const Iterator &iterator,
         [[maybe_unused]] std::default_sentinel_t sentinel) -> bool
-      requires(not randomAccess_)
+      requires(not randomAccess)
     {
       return iterator.done_;
     }
@@ -433,7 +433,7 @@ public:
   }
 
   [[nodiscard]] constexpr auto begin() -> Iterator {
-    if constexpr (randomAccess_) {
+    if constexpr (randomAccess) {
       return Iterator{this, 0};
     } else {
       return Iterator{this, std::ranges::begin(view_)};
@@ -441,7 +441,7 @@ public:
   }
 
   [[nodiscard]] constexpr auto end() {
-    if constexpr (randomAccess_) {
+    if constexpr (randomAccess) {
       return Iterator{this, static_cast<std::ranges::range_difference_t<View>>(size())};
     } else {
       return std::default_sentinel;
@@ -572,9 +572,9 @@ class MapWindows final {
   static_assert(N > 0);
   using SourceReference = std::ranges::range_reference_t<View>;
   using Item = std::remove_cvref_t<SourceReference>;
-  static constexpr bool borrowed_ =
+  static constexpr bool borrowed =
       std::ranges::forward_range<View> and std::is_lvalue_reference_v<SourceReference>;
-  using Slot = std::conditional_t<borrowed_, Ref<std::remove_reference_t<SourceReference>>, Item>;
+  using Slot = std::conditional_t<borrowed, Ref<std::remove_reference_t<SourceReference>>, Item>;
   using Window = Array<Ref<const Item>, N>;
   using Mapped =
       std::remove_cvref_t<decltype(adaptiveInvoke(std::declval<Function &>(), std::declval<Window &>()))>;
@@ -630,7 +630,7 @@ class MapWindows final {
   private:
     template <class Reference>
     constexpr auto store(usize index, Reference &&reference) -> void {
-      if constexpr (borrowed_) {
+      if constexpr (borrowed) {
         slots_[index].emplace(reference);
       } else {
         slots_[index].emplace(std::forward<Reference>(reference));
@@ -638,7 +638,7 @@ class MapWindows final {
     }
 
     [[nodiscard]] constexpr auto item(usize index) const -> const Item & {
-      if constexpr (borrowed_) {
+      if constexpr (borrowed) {
         return slots_[index]->get();
       } else {
         return *slots_[index];
@@ -713,11 +713,11 @@ class ArrayChunks final {
   static_assert(N > 0);
   using SourceReference = std::ranges::range_reference_t<View>;
   using Item = std::remove_cvref_t<SourceReference>;
-  static constexpr bool borrowed_ =
+  static constexpr bool borrowed =
       std::ranges::forward_range<View> and std::is_lvalue_reference_v<SourceReference>;
-  static constexpr bool indexed_ =
-      borrowed_ and std::ranges::random_access_range<View> and std::ranges::sized_range<View>;
-  using Slot = std::conditional_t<borrowed_, Ref<std::remove_reference_t<SourceReference>>, Item>;
+  static constexpr bool indexed =
+      borrowed and std::ranges::random_access_range<View> and std::ranges::sized_range<View>;
+  using Slot = std::conditional_t<borrowed, Ref<std::remove_reference_t<SourceReference>>, Item>;
 
 public:
   using Chunk = Array<Slot, N>;
@@ -726,29 +726,29 @@ private:
   class Iterator final {
   public:
     using iterator_concept =
-        std::conditional_t<indexed_, std::random_access_iterator_tag, std::input_iterator_tag>;
+        std::conditional_t<indexed, std::random_access_iterator_tag, std::input_iterator_tag>;
     using value_type = Chunk;
     using difference_type = std::ranges::range_difference_t<View>;
 
     Iterator()
-      requires(indexed_ or std::default_initializable<std::ranges::iterator_t<View>>)
+      requires(indexed or std::default_initializable<std::ranges::iterator_t<View>>)
     = default;
 
     constexpr Iterator(ArrayChunks *parent, difference_type position)
-      requires indexed_
+      requires indexed
         : parent_(parent)
         , position_(position) {
     }
 
     constexpr Iterator(ArrayChunks *parent, std::ranges::iterator_t<View> current)
-      requires(not indexed_)
+      requires(not indexed)
         : parent_(parent)
         , current_(std::move(current)) {
       load();
     }
 
     [[nodiscard]] constexpr auto operator*() const -> decltype(auto) {
-      if constexpr (indexed_) {
+      if constexpr (indexed) {
         return indexedChunk(std::make_index_sequence<N>{});
       } else {
         return static_cast<Chunk &>(*chunk_);
@@ -756,13 +756,13 @@ private:
     }
 
     [[nodiscard]] constexpr auto operator[](difference_type offset) const -> Chunk
-      requires indexed_
+      requires indexed
     {
       return *(*this + offset);
     }
 
     constexpr auto operator++() -> Iterator & {
-      if constexpr (indexed_) {
+      if constexpr (indexed) {
         ++position_;
       } else {
         load();
@@ -771,7 +771,7 @@ private:
     }
 
     constexpr auto operator++(int) {
-      if constexpr (indexed_) {
+      if constexpr (indexed) {
         auto previous = *this;
         ++*this;
         return previous;
@@ -781,14 +781,14 @@ private:
     }
 
     constexpr auto operator--() -> Iterator &
-      requires indexed_
+      requires indexed
     {
       --position_;
       return *this;
     }
 
     constexpr auto operator--(int) -> Iterator
-      requires indexed_
+      requires indexed
     {
       auto previous = *this;
       --*this;
@@ -796,34 +796,34 @@ private:
     }
 
     constexpr auto operator+=(difference_type offset) -> Iterator &
-      requires indexed_
+      requires indexed
     {
       position_ += offset;
       return *this;
     }
 
     constexpr auto operator-=(difference_type offset) -> Iterator &
-      requires indexed_
+      requires indexed
     {
       position_ -= offset;
       return *this;
     }
 
     [[nodiscard]] friend constexpr auto operator+(Iterator iterator, difference_type offset) -> Iterator
-      requires indexed_
+      requires indexed
     {
       iterator += offset;
       return iterator;
     }
 
     [[nodiscard]] friend constexpr auto operator+(difference_type offset, Iterator iterator) -> Iterator
-      requires indexed_
+      requires indexed
     {
       return iterator + offset;
     }
 
     [[nodiscard]] friend constexpr auto operator-(Iterator iterator, difference_type offset) -> Iterator
-      requires indexed_
+      requires indexed
     {
       iterator -= offset;
       return iterator;
@@ -831,26 +831,26 @@ private:
 
     [[nodiscard]] friend constexpr auto operator-(const Iterator &left, const Iterator &right)
         -> difference_type
-      requires indexed_
+      requires indexed
     {
       return left.position_ - right.position_;
     }
 
     [[nodiscard]] friend constexpr auto operator==(const Iterator &left, const Iterator &right) -> bool
-      requires indexed_
+      requires indexed
     {
       return left.position_ == right.position_ and left.parent_ == right.parent_;
     }
 
     [[nodiscard]] friend constexpr auto operator<=>(const Iterator &left, const Iterator &right)
-      requires indexed_
+      requires indexed
     {
       return left.position_ <=> right.position_;
     }
 
     [[nodiscard]] friend constexpr auto operator==(const Iterator &iterator,
         [[maybe_unused]] std::default_sentinel_t sentinel) -> bool
-      requires(not indexed_)
+      requires(not indexed)
     {
       return not iterator.chunk_.has_value();
     }
@@ -859,7 +859,7 @@ private:
     template <usize... Index>
     [[nodiscard]] constexpr auto indexedChunk([[maybe_unused]] std::index_sequence<Index...> indices) const
         -> Chunk
-      requires indexed_
+      requires indexed
     {
       auto first = std::ranges::begin(parent_->view_) + (position_ * static_cast<difference_type>(N));
       return {std::ref(first[static_cast<difference_type>(Index)])...};
@@ -867,9 +867,9 @@ private:
 
     template <class Reference>
     constexpr auto store(usize index, Reference &&reference) -> void
-      requires(not indexed_)
+      requires(not indexed)
     {
-      if constexpr (borrowed_) {
+      if constexpr (borrowed) {
         slots_[index].emplace(reference);
       } else {
         slots_[index].emplace(std::forward<Reference>(reference));
@@ -878,13 +878,13 @@ private:
 
     template <usize... Index>
     [[nodiscard]] constexpr auto makeChunk([[maybe_unused]] std::index_sequence<Index...> indices) -> Chunk
-      requires(not indexed_)
+      requires(not indexed)
     {
       return {std::move(*slots_[Index])...};
     }
 
     constexpr auto load() -> void
-      requires(not indexed_)
+      requires(not indexed)
     {
       chunk_.reset();
       for (auto &slot : slots_) {
@@ -902,7 +902,7 @@ private:
 
     ArrayChunks *parent_{};
     difference_type position_{};
-    std::conditional_t<indexed_, std::monostate, Option<std::ranges::iterator_t<View>>> current_{};
+    std::conditional_t<indexed, std::monostate, Option<std::ranges::iterator_t<View>>> current_{};
     Array<Option<Slot>, N> slots_{};
     mutable Option<Chunk> chunk_{};
   };
@@ -917,7 +917,7 @@ public:
   }
 
   [[nodiscard]] constexpr auto begin() {
-    if constexpr (indexed_) {
+    if constexpr (indexed) {
       return Iterator{this, 0};
     } else {
       return Iterator{this, std::ranges::begin(view_)};
@@ -925,7 +925,7 @@ public:
   }
 
   [[nodiscard]] constexpr auto end() {
-    if constexpr (indexed_) {
+    if constexpr (indexed) {
       return Iterator{this, static_cast<std::ranges::range_difference_t<View>>(size())};
     } else {
       return std::default_sentinel;
@@ -941,6 +941,5 @@ public:
 private:
   View view_{};
 };
-
 
 } // namespace Miracle

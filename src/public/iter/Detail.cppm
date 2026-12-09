@@ -5,6 +5,7 @@ import Miracle.Format;
 import Miracle.Numeric;
 import Miracle.Types;
 import Miracle.Range;
+import Miracle.Concepts;
 
 namespace Miracle {
 
@@ -111,11 +112,6 @@ inline constexpr bool std::ranges::enable_view<Miracle::Iter<View, Projection>> 
 // NOLINTEND(readability-identifier-naming)
 
 namespace Miracle {
-
-/// Detects tuple-like values through the standard tuple protocol. This remains module-private:
-/// callers only observe the adaptive invocation behavior, not this implementation vocabulary.
-template <class T>
-concept HasTupleProtocol = requires { typename std::tuple_size<std::remove_cvref_t<T>>::type; };
 
 /// Materializes the accessible non-static data-member reflections once per aggregate type so adaptive
 /// invocation can expand aggregate fields without rebuilding the query at each call site.
@@ -385,35 +381,6 @@ template <class First, class Second>
 [[nodiscard]] constexpr auto compose(First first, Second second) {
   return ComposedProjection<std::decay_t<First>, std::decay_t<Second>>{std::move(first), std::move(second)};
 }
-
-/// Minimal structural contract shared by Option/Expected-like single-value sources and by filterMap/mapWhile
-/// results. It intentionally avoids exporting another public concept.
-template <class Optional>
-concept OptionalLike = requires(Optional optional) {
-  typename std::remove_cvref_t<Optional>::value_type;
-  { optional.has_value() } -> std::convertible_to<bool>;
-  *optional;
-};
-
-/// Minimal expected-like protocol used by Peekable::nextIfMap without coupling Iter to the temporary
-/// single-error Miracle::Result alias.
-template <class Expected>
-concept ExpectedLike = requires(Expected expected) {
-  typename std::remove_cvref_t<Expected>::value_type;
-  typename std::remove_cvref_t<Expected>::error_type;
-  { expected.has_value() } -> std::convertible_to<bool>;
-  *expected;
-  expected.error();
-};
-
-/// Standard execution policies support by ParallelIter. The facade stores only the policy type and rehydrates
-/// the matching standard singleton, so user-defined policy types are intentionally excluded.
-template <class Policy>
-concept StandardExecutionPolicy =
-    std::same_as<std::remove_cvref_t<Policy>, std::execution::sequenced_policy> or
-    std::same_as<std::remove_cvref_t<Policy>, std::execution::parallel_policy> or
-    std::same_as<std::remove_cvref_t<Policy>, std::execution::parallel_unsequenced_policy> or
-    std::same_as<std::remove_cvref_t<Policy>, std::execution::unsequenced_policy>;
 
 template <class T>
 inline constexpr auto isIdentityProjection = std::same_as<std::remove_cvref_t<T>, std::identity>;
