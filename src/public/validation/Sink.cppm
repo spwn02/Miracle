@@ -10,8 +10,8 @@ export namespace Miracle::meta {
 // Compile-time-compatible, normalizd finding. Text references must have valid static backing before the
 // snapshot is used at runtime.
 struct Finding final {
-  ValidationStatus status{};
-  ValidationCode code{};
+  Severity severity{Severity::Error};
+  DiagnosticCodeDescriptor code{};
 
   std::string_view ruleName;
   std::string_view subjectName;
@@ -21,17 +21,17 @@ struct Finding final {
   usize parent{};
 };
 
-template <class R>
-constexpr auto makeFinding(R rule, const ValidationContext &ctx, const ValidationStatus status) -> Finding {
+template <class R, DiagnosticCode Code>
+constexpr auto makeFinding(R rule, const ValidationContext &ctx, const Code code, const Severity severity)
+    -> Finding {
   if constexpr (requires {
-                  { rule.explain(ctx, status) } -> std::same_as<Finding>;
+                  { rule.explain(ctx, code) } -> std::same_as<Finding>;
                 }) {
-    return rule.explain(ctx, status);
+    return rule.explain(ctx, code);
   } else {
-    ValidationCode code = statusToCode(status);
     Finding finding{
-        .status = status,
-        .code = code,
+        .severity = severity,
+        .code = codeDescriptor(code),
     };
 
     {
@@ -115,7 +115,7 @@ public:
 
   [[nodiscard]] constexpr auto describe() const noexcept -> std::optional<Diagnostic> {
     if (diagnostic_) {
-      return Diagnostic::error(diagnostic_->findings[0].code);
+      // return Diagnostic::error(diagnostic_->findings[0].code);
     }
     return std::nullopt;
   }

@@ -62,7 +62,8 @@ template <Policy P>
 
 template <class T, Policy P>
 [[nodiscard]] auto validate(std::meta::access_context access = std::meta::access_context::current(),
-    std::source_location location = std::source_location::current()) -> std::optional<Diagnostic> {
+    [[maybe_unused]] std::source_location location = std::source_location::current())
+    -> std::optional<Diagnostic> {
   ValidationContext ctx{
       .root = ^^T,
       .current = ^^T,
@@ -77,8 +78,9 @@ template <class T, Policy P>
   if (result)
     return std::nullopt;
 
-  Diagnostic diagnostic = Diagnostic::error(sink.findings[0].code, location);
-  return diagnostic;
+  // Diagnostic diagnostic = Diagnostic::error(sink.findings[0].code, location);
+  // return diagnostic;
+  return {};
 }
 
 template <Policy P>

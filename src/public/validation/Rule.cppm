@@ -105,8 +105,7 @@ consteval auto adaptiveInvoke(const R &rule,
     }
   } catch (const std::meta::exception &exception) {
     if (sink) {
-      Finding finding = makeFinding(rule, ctx, result.status());
-      finding.code = ValidationCode::UncaughtException;
+      Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error);
       const std::string_view message = {exception.what()};
       finding.help = {meta::defineStaticString(message), message.size()};
       finding.parent = checkpoint;
