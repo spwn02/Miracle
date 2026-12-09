@@ -5,6 +5,12 @@ import Miracle.Diagnostics;
 
 import :Types;
 
+namespace Miracle::meta {
+
+inline constexpr usize noParent = std::numeric_limits<usize>::max();
+
+} // namespace Miracle::meta
+
 export namespace Miracle::meta {
 
 // Compile-time-compatible, normalizd finding. Text references must have valid static backing before the
@@ -18,7 +24,7 @@ struct Finding final {
   std::optional<std::string_view> summary;
   std::optional<std::string_view> help;
 
-  usize parent{};
+  usize parent{noParent};
 };
 
 template <class R, DiagnosticCode Code>
@@ -61,17 +67,15 @@ constexpr auto makeFinding(R rule, const ValidationContext &ctx, const Code code
   }
 }
 
-struct FindingSink final {
-  std::vector<Finding> findings;
-  bool truncated{};
-
+class FindingSink final {
+public:
   [[nodiscard]] constexpr auto mark() const noexcept -> usize {
-    return findings.size();
+    return findings_.size();
   }
 
   constexpr auto record(Finding finding) noexcept -> bool {
     try {
-      findings.push_back(finding);
+      findings_.push_back(finding);
     } catch (const std::exception &) {
       return false;
     }
@@ -80,13 +84,14 @@ struct FindingSink final {
   }
 
   [[nodiscard]] constexpr auto movedFrom(usize mark) const noexcept -> bool {
-    return mark < findings.size();
+    return mark < findings_.size();
   }
 
   constexpr auto rollback(const usize mark) noexcept -> bool {
     if (movedFrom(mark)) {
       try {
-        findings.resize(mark);
+        findings_.resize(mark);
+        truncated_ = true;
       } catch (const std::exception &) {
         return false;
       }
@@ -94,6 +99,17 @@ struct FindingSink final {
 
     return true;
   }
+
+  [[nodiscard]] constexpr auto truncated() const noexcept -> bool {
+    return truncated_;
+  }
+
+  // Peristent backing representation.
+  [[nodiscard]] consteval auto snapshot() const;
+
+private:
+  std::vector<Finding> findings_;
+  bool truncated_{};
 };
 
 class ValidationCheck final {
