@@ -8,16 +8,37 @@ import Miracle.StaticString;
 
 namespace Miracle::feature {
 
-/// Feature diagnostics live in the module-owned `FEA` domain. Codes 1-6 mirror `ResolutionError` (1
-/// duplicate, 2 missing feature, 3 missing build feature, 4 missing capability, 5 cycle, 6 conflict); 7 is a
-/// disabled feature, 8 a duplicate build-feature name and 9-12 descriptor option misuse.
-[[nodiscard]] consteval auto diagnostic(const u64 number, const char *summary) -> format::Message {
-  return format::Message{Severity::Error, format::code("FEA", number), summary}.context("Miracle::feature");
+/// Feature diagnostics live in the module-owned `FEA` domain. Codes 1-6 mirror `ResolutionError`; 7 is a
+/// disabled feature, 8 a duplicate build-feature name and 9-12 descriptor option misuse. Codes 1-7 carry a
+/// computed summary at the call site; the rest use their canonical message. `None` is never reported: the
+/// compiler evaluates a `static_assert` message even for a passing condition.
+enum class[[ = diagnostics::prefix("FEA"), = diagnostics::align(3) ]] FeatureCode : u8 {
+  None = 0,
+  DuplicateFeature = 1,
+  MissingFeature = 2,
+  MissingBuildFeature = 3,
+  MissingCapability = 4,
+  DependencyCycle = 5,
+  Conflict = 6,
+  FeatureDisabled = 7,
+  DuplicateBuildFeature[[= diagnostics::message("BuildFeatureSet cannot contain duplicate feature names")]] =
+      8,
+  DuplicateDescriptionOption[
+      [= diagnostics::message("A Feature may contain at most one description option")]] = 9,
+  DuplicateVersionOption[[= diagnostics::message("A Feature may contain at most one version option")]] = 10,
+  BuildAndSemantic[[= diagnostics::message("A Feature cannot be both build and semantic")]] = 11,
+  DuplicateDefaultEnabled[[= diagnostics::message("A Feature may contain defaultEnabled at most once")]] = 12,
+};
+
+/// Feature diagnostic with the code's canonical message.
+[[nodiscard]] consteval auto diagnostic(const FeatureCode code) -> format::Message {
+  return format::message(Severity::Error, code).context("Miracle::feature");
 }
 
 /// As above, for a computed summary that keeps the style of its fragment.
-[[nodiscard]] consteval auto diagnostic(const u64 number, const format::Fragment summary) -> format::Message {
-  return format::Message{Severity::Error, format::code("FEA", number), summary}.context("Miracle::feature");
+[[nodiscard]] consteval auto diagnostic(const FeatureCode code, const format::Fragment summary)
+    -> format::Message {
+  return format::message(Severity::Error, code, summary).context("Miracle::feature");
 }
 
 } // namespace Miracle::feature

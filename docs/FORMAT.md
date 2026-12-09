@@ -61,4 +61,6 @@ Miracle-authored hard compile-time errors are `error[CODE]: summary` messages bu
 | `FEA` (Feature) | 001-006 resolution failures (duplicate, missing feature, missing build feature, missing capability, cycle, conflict), 007 feature not enabled, 008 duplicate build-feature name, 009-012 descriptor option misuse |
 | `ITR` (Iter) | 001 item callable, 002 accumulator callable, 003 tuple elements not invocable, 004-007 `Peekable::nextIfMap` contract |
 
+Each domain is an annotated enum (`StaticStringError`, `FeatureCode`, `IterCode`); a call site names the enumerator instead of a bare number, and fixed messages are the enumerators' canonical messages. `FeatureCode::None` (0) is never reported.
+
 Meta Query hard errors and `DiagnosticCode` concept failures keep their original text.

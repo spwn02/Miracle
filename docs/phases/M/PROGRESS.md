@@ -219,3 +219,4 @@ Checked §7.1 (representation, INV-MSG-001..004, ALG-FMT-001 append/overflow, AL
 
 - `diagnostics` annotations, `DiagnosticCode`, `DiagnosticCodeDescriptor` and `codeDescriptor()` moved from `Miracle.Diagnostics` to the new `Miracle.Format:Domain` partition. Payloads are structural `std::string_view`; `Miracle.Diagnostics` no longer imports `Miracle.StaticString`. The descriptor holds static views only and is trivially copyable.
 - Added `format::message(Severity, EnumCode[, Fragment])`. Annotation spelling and all enum domains are unchanged.
+- `SSTR`, `FEA` and `ITR` are now annotated enums (`StaticStringError`, `FeatureCode`, `IterCode`) using `format::message(Severity, Code)`; numbers and message texts are unchanged. `invocationError` and the Feature `diagnostic` helper take the enum.

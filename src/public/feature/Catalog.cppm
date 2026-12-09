@@ -8,6 +8,25 @@ import :Set;
 import :Types;
 
 // NOLINTBEGIN(readability-identifier-naming)
+namespace Miracle::feature {
+
+/// Maps a resolution outcome onto its `FEA` code.
+[[nodiscard]] consteval auto featureCodeOf(const ResolutionError error) -> FeatureCode {
+  return match (error) -> FeatureCode {
+    using enum ResolutionError;
+    case None => FeatureCode::None;
+    case DuplicateFeature => FeatureCode::DuplicateFeature;
+    case MissingFeature => FeatureCode::MissingFeature;
+    case MissingBuildFeature => FeatureCode::MissingBuildFeature;
+    case MissingCapability => FeatureCode::MissingCapability;
+    case DependencyCycle => FeatureCode::DependencyCycle;
+    case Conflict => FeatureCode::Conflict;
+    case _ => std::unreachable();
+  };
+}
+
+} // namespace Miracle::feature
+
 export namespace Miracle::feature {
 
 /// Catalog containing the complete descriptor universe used for one resolution.
@@ -428,7 +447,7 @@ public:
     requires((FeatureValue<Requested> or FeatureGroupValue<Requested>) and ...)
   [[nodiscard]] static consteval auto resolve() -> Set {
     constexpr auto report = analyze<Requested...>(BuildFeatures, detectedCapabilities());
-    static_assert(report.succeeded(), diagnostic(static_cast<u64>(report.error), report.message.view()));
+    static_assert(report.succeeded(), diagnostic(featureCodeOf(report.error), report.message.view()));
     return report.features;
   }
 
@@ -437,7 +456,7 @@ public:
     requires((FeatureValue<Requested> or FeatureGroupValue<Requested>) and ...)
   [[nodiscard]] static consteval auto resolveWithCapabilities() -> Set {
     constexpr auto report = analyze<Requested...>(BuildFeatures, Capabilities);
-    static_assert(report.succeeded(), diagnostic(static_cast<u64>(report.error), report.message.view()));
+    static_assert(report.succeeded(), diagnostic(featureCodeOf(report.error), report.message.view()));
     return report.features;
   }
 
@@ -445,7 +464,7 @@ public:
   template <auto BuildFeatures>
   [[nodiscard]] static consteval auto resolveDefaults() -> Set {
     constexpr auto report = analyzeDefaults(BuildFeatures, detectedCapabilities());
-    static_assert(report.succeeded(), diagnostic(static_cast<u64>(report.error), report.message.view()));
+    static_assert(report.succeeded(), diagnostic(featureCodeOf(report.error), report.message.view()));
     return report.features;
   }
 
@@ -453,7 +472,7 @@ public:
   template <auto BuildFeatures, auto Capabilities>
   [[nodiscard]] static consteval auto resolveDefaultsWithCapabilities() -> Set {
     constexpr auto report = analyzeDefaults(BuildFeatures, Capabilities);
-    static_assert(report.succeeded(), diagnostic(static_cast<u64>(report.error), report.message.view()));
+    static_assert(report.succeeded(), diagnostic(featureCodeOf(report.error), report.message.view()));
     return report.features;
   }
 };

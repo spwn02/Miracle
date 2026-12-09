@@ -86,7 +86,8 @@ template <auto Required, auto Set>
 consteval auto requireEnabled() -> void {
   constexpr bool enabled = Set.template contains<Required>();
   static_assert(enabled,
-      diagnostic(7, staticFormat<"feature `{}` is not enabled">(Required.name).view())
+      diagnostic(
+          FeatureCode::FeatureDisabled, staticFormat<"feature `{}` is not enabled">(Required.name).view())
           .help(staticFormat<"enable `{}` in the active Miracle FeatureSet">(Required.name).view()));
 }
 

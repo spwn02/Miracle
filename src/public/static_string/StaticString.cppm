@@ -9,31 +9,19 @@ namespace Miracle {
 
 struct StaticStringAccess;
 
-enum class StaticStringError : u8 {
-  InvalidCharacterType[[= format::message(Severity::Error,
-      format::code("SSTR", 1),
-      "BasicStaticString requires a trivial standard-layout character type")]],
-  FormatRequiresChar[[= format::message(Severity::Error,
-      format::code("SSTR", 2),
-      "staticFormat currently requires a char format string")]],
-  FormatUnmatchedBraces[[= format::message(Severity::Error,
-      format::code("SSTR", 3),
-      "staticFormat contains an unmatched or unsupported brace sequence")]],
-  FormatInvalidPlaceholderCount[[= format::message(Severity::Error,
-      format::code("SSTR", 4),
-      "staticFormat placeholder count does not match argument count")]],
+/// Static-string diagnostics live in the module-owned `SSTR` domain.
+enum class[[ = diagnostics::prefix("SSTR"), = diagnostics::align(3) ]] StaticStringError : u8 {
+  InvalidCharacterType[
+      [= diagnostics::message("BasicStaticString requires a trivial standard-layout character type")]] = 1,
+  FormatRequiresChar[[= diagnostics::message("staticFormat currently requires a char format string")]] = 2,
+  FormatUnmatchedBraces[
+      [= diagnostics::message("staticFormat contains an unmatched or unsupported brace sequence")]] = 3,
+  FormatInvalidPlaceholderCount[
+      [= diagnostics::message("staticFormat placeholder count does not match argument count")]] = 4,
 };
 
-consteval auto staticStringError(StaticStringError error) -> std::string_view {
-  template for (constexpr std::meta::info enumerator :
-      std::define_static_array(std::meta::enumerators_of(^^StaticStringError))) {
-    if ([:enumerator:] == error) {
-      constexpr std::meta::info annotation = std::meta::annotations_of(enumerator).front();
-      constexpr auto message = std::meta::extract<format::Message>(std::meta::constant_of(annotation));
-      return message.view();
-    }
-  }
-  std::unreachable();
+consteval auto staticStringError(const StaticStringError error) -> std::string_view {
+  return format::message(Severity::Error, error).view();
 }
 
 }; // namespace Miracle

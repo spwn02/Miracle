@@ -8,12 +8,30 @@ import Miracle.Range;
 
 namespace Miracle {
 
-/// Iter diagnostics live in the module-owned `ITR` domain: 1 item callable, 2 accumulator callable, 3 tuple
-/// elements not invocable, 4-7 Peekable `nextIfMap` contract violations. Messages are built only on failing
-/// branches (a `static_assert` message is evaluated only when its condition is false).
+/// Iter diagnostics live in the module-owned `ITR` domain. Messages are built only on failing branches (a
+/// `static_assert` message is evaluated only when its condition is false).
+enum class[[ = diagnostics::prefix("ITR"), = diagnostics::align(3) ]] IterCode : u8 {
+  ItemCallable[[= diagnostics::message("Miracle adaptive invocation requires a callable accepting the item "
+                                       "directly, its tuple elements, or its "
+                                       "reflected aggregate members")]] = 1,
+  AccumulatorCallable[[= diagnostics::message(
+      "Miracle adaptive invocation requires a callable accepting the accumulator followed by the item or its "
+      "decomposed fields")]] = 2,
+  TupleElementsNotInvocable[[= diagnostics::message(
+      "Miracle adaptive invocation cannot invoke the callable with this tuple-like item's elements")]] = 3,
+  NextIfMapOutcome[[= diagnostics::message("Peekable::nextIfMap requires an expected-like return value")]] =
+      4,
+  NextIfMapBorrowedReject[[= diagnostics::message(
+      "nextIfMap on a borrowed Peekable must reject with Ref<Item> so the put-back item cannot dangle")]] = 5,
+  NextIfMapPutBack[[= diagnostics::message(
+      "nextIfMap rejection must carry an item that can be put back into the Peekable cache")]] = 6,
+  NextIfMapMutOutcome[
+      [= diagnostics::message("Peekable::nextIfMapMut requires an Optional-like return value")]] = 7,
+};
+
 template <class Item, class Function>
-[[nodiscard]] consteval auto invocationError(const u64 number, const char *summary) {
-  return format::Message{Severity::Error, format::code("ITR", number), summary}
+[[nodiscard]] consteval auto invocationError(const IterCode code) {
+  return format::message(Severity::Error, code)
       .context("Iter adaptive invocation")
       .field("item", std::meta::display_string_of(^^Item))
       .field("callable", std::meta::display_string_of(^^Function));
@@ -141,9 +159,7 @@ constexpr auto adaptiveInvoke(Function &&function, Item &&item) -> decltype(auto
       if constexpr (canInvoke) {
         return std::invoke(std::forward<Function>(function), std::get<Index>(std::forward<Item>(item))...);
       } else {
-        static_assert(canInvoke,
-            invocationError<Item, Function>(
-                3, "Miracle adaptive invocation cannot invoke the callable with this tuple-like item's elements"));
+        static_assert(canInvoke, invocationError<Item, Function>(IterCode::TupleElementsNotInvocable));
       }
     }(std::make_index_sequence<tupleSize>{});
   } else if constexpr (std::is_aggregate_v<std::remove_cvref_t<Item>>) {
@@ -155,16 +171,10 @@ constexpr auto adaptiveInvoke(Function &&function, Item &&item) -> decltype(auto
           std::forward<Item>(item),
           std::make_index_sequence<memberCount>{});
     } else {
-      static_assert(canInvoke,
-          invocationError<Item, Function>(1,
-              "Miracle adaptive invocation requires a callable accepting the item directly, its tuple elements, "
-              "or its reflected aggregate members"));
+      static_assert(canInvoke, invocationError<Item, Function>(IterCode::ItemCallable));
     }
   } else {
-    static_assert(std::invocable<Function, Item>,
-        invocationError<Item, Function>(1,
-            "Miracle adaptive invocation requires a callable accepting the item directly, its tuple elements, or "
-            "its reflected aggregate members"));
+    static_assert(std::invocable<Function, Item>, invocationError<Item, Function>(IterCode::ItemCallable));
   }
 }
 
@@ -211,10 +221,7 @@ constexpr auto adaptiveInvokeWithPrefix(Function &&function, Prefix &&prefix, It
             std::forward<Prefix>(prefix),
             std::get<Index>(std::forward<Item>(item))...);
       } else {
-        static_assert(canInvoke,
-            invocationError<Item, Function>(2,
-                "Miracle adaptive invocation requires a callable accepting the accumulator followed by the item "
-                "or its decomposed fields"));
+        static_assert(canInvoke, invocationError<Item, Function>(IterCode::AccumulatorCallable));
       }
     }(std::make_index_sequence<count>{});
   } else if constexpr (std::is_aggregate_v<std::remove_cvref_t<Item>>) {
@@ -228,16 +235,11 @@ constexpr auto adaptiveInvokeWithPrefix(Function &&function, Prefix &&prefix, It
           std::forward<Item>(item),
           std::make_index_sequence<count>{});
     } else {
-      static_assert(canInvoke,
-          invocationError<Item, Function>(2,
-              "Miracle adaptive invocation requires a callable accepting the accumulator followed by the item or "
-              "its decomposed fields"));
+      static_assert(canInvoke, invocationError<Item, Function>(IterCode::AccumulatorCallable));
     }
   } else {
     static_assert(std::invocable<Function, Prefix, Item>,
-        invocationError<Item, Function>(2,
-            "Miracle adaptive invocation requires a callable accepting the accumulator followed by the item or "
-            "its decomposed fields"));
+        invocationError<Item, Function>(IterCode::AccumulatorCallable));
   }
 }
 

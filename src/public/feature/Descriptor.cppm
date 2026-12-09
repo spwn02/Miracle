@@ -310,14 +310,14 @@ concept DescriptorOption = requires {
 template <BasicStaticString Name, DescriptorOption... Options>
 struct Descriptor final {
   static_assert(optionCount<OptionKind::Description, Options...> <= 1,
-      diagnostic(9, "A Feature may contain at most one description option"));
+      diagnostic(FeatureCode::DuplicateDescriptionOption));
   static_assert(optionCount<OptionKind::Version, Options...> <= 1,
-      diagnostic(10, "A Feature may contain at most one version option"));
+      diagnostic(FeatureCode::DuplicateVersionOption));
   static_assert(
       optionCount<OptionKind::Build, Options...> + optionCount<OptionKind::Semantic, Options...> <= 1,
-      diagnostic(11, "A Feature cannot be both build and semantic"));
+      diagnostic(FeatureCode::BuildAndSemantic));
   static_assert(optionCount<OptionKind::DefaultEnabled, Options...> <= 1,
-      diagnostic(12, "A Feature may contain defaultEnabled at most once"));
+      diagnostic(FeatureCode::DuplicateDefaultEnabled));
 
   /// Stable feature identity used by dependency/conflict resolution.
   static constexpr auto name = Name;
