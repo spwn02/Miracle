@@ -6,6 +6,10 @@ import Miracle.Numeric;
 
 export namespace Miracle {
 
+/// Minimal protocol for enumerable types.
+template <class E>
+concept Enum = std::is_enum_v<E>;
+
 /// Minimal string-like protocol.
 template <class T>
 concept StringLike = requires(const T &value) { std::string_view{value}; };
