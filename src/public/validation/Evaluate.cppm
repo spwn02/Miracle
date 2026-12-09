@@ -23,8 +23,8 @@ struct ValidationConfig final {
 };
 
 template <class T, Policy P>
-[[nodiscard]] consteval auto check(
-    std::meta::access_context access = std::meta::access_context::current()) noexcept -> ValidationCheck {
+[[nodiscard]] consteval auto check(std::meta::access_context access = std::meta::access_context::current())
+    -> ValidationCheck {
   ValidationContext ctx{
       .root = ^^T,
       .current = ^^T,
@@ -37,7 +37,7 @@ template <class T, Policy P>
 
 template <Policy P>
 [[nodiscard]] consteval auto check(std::meta::info info,
-    std::meta::access_context access = std::meta::access_context::current()) noexcept -> ValidationCheck {
+    std::meta::access_context access = std::meta::access_context::current()) -> ValidationCheck {
   ValidationContext ctx{
       .root = info,
       .current = info,
@@ -56,13 +56,13 @@ template <class T, Policy P>
 
 template <Policy P>
 [[nodiscard]] consteval auto valid(std::meta::info info,
-    std::meta::access_context access = std::meta::access_context::current()) noexcept -> bool {
+    std::meta::access_context access = std::meta::access_context::current()) -> bool {
   return static_cast<bool>(check<P>(info, access));
 }
 
 template <class T, Policy P>
 [[nodiscard]] auto validate(std::meta::access_context access = std::meta::access_context::current(),
-    std::source_location location = std::source_location::current()) noexcept -> std::optional<Diagnostic> {
+    std::source_location location = std::source_location::current()) -> std::optional<Diagnostic> {
   ValidationContext ctx{
       .root = ^^T,
       .current = ^^T,
@@ -83,8 +83,7 @@ template <class T, Policy P>
 
 template <Policy P>
 [[nodiscard]] auto validate(std::meta::info info,
-    std::meta::access_context access = std::meta::access_context::current()) noexcept
-    -> std::optional<Diagnostic> {
+    std::meta::access_context access = std::meta::access_context::current()) -> std::optional<Diagnostic> {
   return check<P>(info, access).describe();
 }
 

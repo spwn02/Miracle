@@ -128,7 +128,7 @@ struct All final {
       : children(rules...) {
   }
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     template for (const Rule auto &rule : children) {
       const ValidationCheck result = adaptiveInvoke(rule, ctx);
 
@@ -148,7 +148,7 @@ struct Any final {
       : children(rules...) {
   }
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     ValidationStatus status = ValidationStatus::Unsatisfied;
 
     template for (const Rule auto &rule : children) {
@@ -170,7 +170,7 @@ template <Rule R>
 struct Negate {
   [[no_unique_address]] R rule;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     ValidationCheck result = adaptiveInvoke(rule, ctx);
     return match (result.status()) -> ValidationCheck {
       using enum ValidationStatus;
@@ -187,7 +187,7 @@ struct When {
   [[no_unique_address]] C condition;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     ValidationCheck result = adaptiveInvoke(condition, ctx);
 
     return match (result.status()) -> ValidationCheck {
@@ -205,7 +205,7 @@ struct Guard {
   [[no_unique_address]] P predicate;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const ValidationCheck result = adaptiveInvoke(predicate, ctx);
 
     return match (result.status()) -> ValidationCheck {
@@ -223,7 +223,7 @@ struct Each {
   [[no_unique_address]] S selector;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
       return selection.status;
@@ -249,7 +249,7 @@ struct Exists {
   [[no_unique_address]] S selector;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const noexcept -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
       return selection.status;

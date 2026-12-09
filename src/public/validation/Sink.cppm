@@ -22,8 +22,7 @@ struct Finding final {
 };
 
 template <class R>
-constexpr auto makeFinding(R rule, const ValidationContext &ctx, const ValidationStatus status) noexcept
-    -> Finding {
+constexpr auto makeFinding(R rule, const ValidationContext &ctx, const ValidationStatus status) -> Finding {
   if constexpr (requires {
                   { rule.explain(ctx, status) } -> std::same_as<Finding>;
                 }) {
