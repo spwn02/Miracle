@@ -56,11 +56,11 @@ struct ValidationPredicate final {
 };
 
 template <class P>
-concept Callable = requires(const P &predicate, const ValidationContext &ctx) {
+concept Callable = (requires(const P &predicate, const ValidationContext &ctx) {
   rules::normalize(predicate.callable(ctx));
 } or requires(const P &predicate, const std::meta::info info) {
   rules::normalize(predicate.callable(info));
-} and not std::is_reference_v<P>;
+}) and not std::is_reference_v<P>;
 
 namespace rules {
 
