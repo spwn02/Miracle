@@ -21,61 +21,91 @@ struct Finding final {
 
   std::string_view ruleName;
   std::string_view subjectName;
-  std::optional<std::string_view> summary;
-  std::optional<std::string_view> help;
+  std::string_view summary;
+  std::string_view help;
 
   usize parent{noParent};
+
+  explicit consteval Finding() noexcept = default;
+  explicit consteval Finding(Severity severity,
+      DiagnosticCodeDescriptor code,
+      std::string_view ruleName,
+      std::string_view subjectName,
+      std::optional<std::string_view> summary = std::nullopt,
+      std::optional<std::string_view> help = std::nullopt,
+      usize parent = noParent) noexcept
+      : severity(severity)
+      , code(code)
+      , ruleName(meta::defineStaticString(ruleName))
+      , subjectName(meta::defineStaticString(subjectName))
+      , parent(parent) {
+    if (summary) {
+      summary = meta::defineStaticString(*summary);
+    }
+
+    if (help) {
+      help = meta::defineStaticString(*help);
+    }
+  }
 };
 
 template <class R, DiagnosticCode Code>
-constexpr auto makeFinding(R rule, const ValidationContext &ctx, const Code code, const Severity severity)
-    -> Finding {
+constexpr auto makeFinding(R rule,
+    const ValidationContext &ctx,
+    const Code code,
+    const Severity severity,
+    usize parent = noParent) -> Finding {
   if constexpr (requires {
                   { rule.explain(ctx, code) } -> std::same_as<Finding>;
                 }) {
-    return rule.explain(ctx, code);
+    Finding finding = rule.explain(ctx, code);
+    finding.parent = parent;
+    return finding;
   } else {
-    Finding finding{
-        .severity = severity,
-        .code = codeDescriptor(code),
+    constexpr Info refl = ^^R;
+    std::string_view ruleName = match constexpr (meta::hasTemplateArguments(refl)) {
+      case true => meta::displayStringOf(meta::templateOf(refl));
+      case false => meta::displayStringOf(refl);
     };
 
-    {
-      constexpr Info refl = ^^R;
-      if constexpr (meta::hasTemplateArguments(refl)) {
-        finding.ruleName = meta::displayStringOf(meta::templateOf(refl));
-      } else {
-        finding.ruleName = meta::displayStringOf(refl);
-      }
-    }
-
-    finding.subjectName = meta::displayStringOf(ctx.current);
-
+    std::optional<std::string_view> summary{};
     if constexpr (requires {
                     { rule.summary } -> std::convertible_to<std::string_view>;
                   }) {
-      finding.summary = std::string_view{rule.summary};
+      summary = meta::defineStaticString(std::string_view{rule.summary});
     }
 
+    std::optional<std::string_view> help{};
     if constexpr (requires {
                     { rule.help } -> std::convertible_to<std::string_view>;
                   }) {
-      finding.help = std::string_view{rule.help};
+      help = meta::defineStaticString(std::string_view{rule.help});
     }
 
-    return finding;
+    return Finding{
+        severity,
+        codeDescriptor(code),
+        ruleName,
+        meta::displayStringOf(ctx.current()),
+        std::move(summary),
+        std::move(help),
+        parent,
+    };
   }
 }
 
 class FindingSink final {
 public:
   [[nodiscard]] constexpr auto mark() const noexcept -> usize {
-    return findings_.size();
+    return errors_.size();
   }
 
   constexpr auto record(Finding finding) noexcept -> bool {
     try {
-      findings_.push_back(finding);
+      if (finding.severity == Severity::Error)
+        errors_.push_back(finding);
+      else
+        findings_.push_back(finding);
     } catch (const std::exception &) {
       return false;
     }
@@ -84,13 +114,13 @@ public:
   }
 
   [[nodiscard]] constexpr auto movedFrom(usize mark) const noexcept -> bool {
-    return mark < findings_.size();
+    return mark < errors_.size();
   }
 
   constexpr auto rollback(const usize mark) noexcept -> bool {
     if (movedFrom(mark)) {
       try {
-        findings_.resize(mark);
+        errors_.resize(mark);
         truncated_ = true;
       } catch (const std::exception &) {
         return false;
@@ -104,10 +134,13 @@ public:
     return truncated_;
   }
 
-  // Peristent backing representation.
-  [[nodiscard]] consteval auto snapshot() const;
+  /// Peristent backing representation.
+  [[nodiscard]] consteval auto snapshot() const -> std::span<const Finding> {
+    return std::define_static_array(std::views::concat(errors_, findings_));
+  }
 
 private:
+  std::vector<Finding> errors_;
   std::vector<Finding> findings_;
   bool truncated_{};
 };
@@ -115,8 +148,17 @@ private:
 class ValidationCheck final {
 public:
   constexpr ValidationCheck() noexcept = default;
+
   constexpr ValidationCheck(ValidationStatus status) noexcept
       : status_(status) {
+  }
+
+  constexpr ValidationCheck(ValidationStatus status,
+      std::span<const Finding> findings,
+      bool truncated) noexcept
+      : status_(status)
+      , findings_(findings)
+      , truncated_(truncated) {
   }
 
   [[nodiscard]] constexpr auto status() const noexcept -> ValidationStatus {
@@ -130,7 +172,7 @@ public:
   [[nodiscard]] constexpr auto stability() const noexcept -> ValidationStability;
 
   [[nodiscard]] constexpr auto describe() const noexcept -> std::optional<Diagnostic> {
-    if (diagnostic_) {
+    if (findings_.size() > 1) {
       // return Diagnostic::error(diagnostic_->findings[0].code);
     }
     return std::nullopt;
@@ -138,7 +180,8 @@ public:
 
 private:
   ValidationStatus status_{ValidationStatus::InvalidDomain};
-  std::optional<FindingSink> diagnostic_;
+  std::span<const Finding> findings_;
+  bool truncated_{};
 };
 
 } // namespace Miracle::meta
