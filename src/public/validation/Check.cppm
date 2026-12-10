@@ -46,7 +46,7 @@ public:
     return meta::defineStaticString(text);
   }
 
-  [[nodiscard]] constexpr auto describe(std::source_location location = std::source_location::current()) const
+  [[nodiscard]] auto describe(std::source_location location = std::source_location::current()) const
       -> std::optional<Diagnostic> {
     if (findings_.size() > 0) {
       Diagnostic diagnostic = generateDiagnostics(findings_.front(), location);
@@ -64,8 +64,8 @@ private:
   std::span<const Finding> findings_;
   bool truncated_{};
 
-  [[nodiscard]] static constexpr auto generateDiagnostics(const Finding &finding,
-      std::source_location location) -> Diagnostic {
+  [[nodiscard]] static auto generateDiagnostics(const Finding &finding, std::source_location location)
+      -> Diagnostic {
     Diagnostic diagnostic = Diagnostic::fromCode(finding.severity, finding.code, location);
 
     diagnostic = std::move(diagnostic).note(std::format("rule: {}", finding.ruleName));
