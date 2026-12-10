@@ -392,7 +392,7 @@ struct PredicateRule {
                         requires { callable.callable(ctx, sink); } or requires { callable.callable(ctx); }),
           format::message(Severity::Error, ValidationCode::ConstraintFailed)
               .context("Predicate callable adaptive invocation")
-              .field("callable", meta::displayStringOf(^^callable))
+              .field("callable", meta::displayStringOf(^^F))
               .note("`callable.callable(ctx)` returns non normalizable type")
               .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
 
@@ -407,8 +407,8 @@ struct PredicateRule {
         static_assert(false,
             format::message(Severity::Error, ValidationCode::UnsupportedRule)
                 .context("Predicate callable adaptive invocation")
-                .field("rule", meta::displayStringOf(^^callable))
-                .help("Predicate callable must must accept either `ValidationContext` or `meta::info`"));
+                .field("callable", meta::displayStringOf(^^F))
+                .help("Predicate callable must accept either `ValidationContext` or `meta::info`"));
       }
     }
   }
