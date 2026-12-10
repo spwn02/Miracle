@@ -109,7 +109,8 @@ consteval auto adaptiveInvoke(const R &rule,
     }
   } catch (const meta::exception &exception) {
     if (sink) {
-      Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, mark);
+      // Unadopted leaf: `close` passes it through or adopts it like any other evidence.
+      Finding finding = makeFinding(rule, ctx, ValidationCode::UncaughtException, Severity::Error);
       finding.help = {meta::defineStaticString(std::string_view{exception.what()})};
       sink->record(finding);
     }
