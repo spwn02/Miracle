@@ -74,7 +74,8 @@ consteval auto adaptiveInvoke(const R &rule,
     const ValidationContext &ctx,
     std::optional<FindingSink &> sink = std::nullopt) -> ValidationCheck {
   ValidationCheck result{};
-  const usize parent = sink ? sink->mark() : 0;
+  // Start of this rule's subtree in post-order evidence; never a parent index.
+  const usize mark = sink ? sink->mark() : 0;
 
   try {
     // Prefer context-aware overloads
@@ -108,7 +109,7 @@ consteval auto adaptiveInvoke(const R &rule,
     }
   } catch (const meta::exception &exception) {
     if (sink) {
-      Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent);
+      Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, mark);
       finding.help = {meta::defineStaticString(std::string_view{exception.what()})};
       sink->record(finding);
     }
@@ -118,9 +119,10 @@ consteval auto adaptiveInvoke(const R &rule,
   // subtree, failed ones are closed into exactly one root.
   if (sink) {
     if (result)
-      sink->rollback(parent);
+      sink->rollback(mark);
     else
-      sink->close(parent, makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
+      sink->close(mark,
+          [&] -> Finding { return makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error); });
   }
 
   return result;

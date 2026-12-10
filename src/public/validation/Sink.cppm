@@ -128,22 +128,33 @@ public:
 
   /// Closes a failed rule that started at `mark`. Zero roots: records `node`. One root: passes it through.
   /// Several roots: `node` adopts them as causes. Findings stay in post-order (children before parent).
-  constexpr auto close(const usize mark, Finding node) noexcept -> bool {
+  ///
+  /// `node` is built lazily: a rule that already explained its failure with one finding never constructs, or
+  /// runs the `explain()` of, a fallback it does not need.
+  template <std::invocable Factory>
+    requires std::same_as<std::invoke_result_t<Factory>, Finding>
+  constexpr auto close(const usize mark, Factory &&node) -> bool {
     if (roots(mark) == 1)
       return true;
-    return wrap(mark, node);
+    return wrap(mark, std::invoke(std::forward<Factory>(node)));
   }
 
   /// Records `node` as the parent of every root recorded since `mark`, even a single one.
+  ///
+  /// Transactional: the parent is appended first and the roots are adopted only once it exists, so a rejected
+  /// record leaves every previously retained finding and parent index untouched.
   constexpr auto wrap(const usize mark, Finding node) noexcept -> bool {
     const usize index = findings_.size();
-    for (Finding &finding : std::span{findings_}.subspan(std::min(mark, index))) {
+    node.parent = noParent;
+    if (not record(node))
+      return false;
+
+    for (Finding &finding :
+        std::span{findings_}.subspan(std::min(mark, index), index - std::min(mark, index))) {
       if (finding.parent == noParent)
         finding.parent = index;
     }
-
-    node.parent = noParent;
-    return record(node);
+    return true;
   }
 
   [[nodiscard]] constexpr auto truncated() const noexcept -> bool {
