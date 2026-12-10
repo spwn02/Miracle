@@ -57,11 +57,15 @@ struct ValidationPredicate final {
 };
 
 template <class P>
-concept Callable = (requires(const P &predicate, const ValidationContext &ctx) {
+concept Callable = (requires(const P &predicate, const ValidationContext &ctx, FindingSink &sink) {
+  rules::normalize(predicate.callable(ctx, sink));
+  rules::normalize(predicate.callable(ctx, std::nullopt));
+} or requires(const P &predicate, const ValidationContext &ctx) {
   rules::normalize(predicate.callable(ctx));
-} or requires(const P &predicate, const meta::Info info) {
-  rules::normalize(predicate.callable(info));
-}) and not std::is_reference_v<P>;
+} or requires(const P &predicate, const Info info, FindingSink &sink) {
+  rules::normalize(predicate.callable(info, sink));
+  rules::normalize(predicate.callable(info, std::nullopt));
+} or requires(const P &predicate, const meta::Info info) { rules::normalize(predicate.callable(info)); }) and not std::is_reference_v<P>;
 
 namespace rules {
 
@@ -70,9 +74,10 @@ consteval auto adaptiveInvoke(const R &rule,
     const ValidationContext &ctx,
     std::optional<FindingSink &> sink = std::nullopt) -> ValidationCheck {
   ValidationCheck result{};
-  usize checkpoint{};
+  usize parent{};
+
   if (sink)
-    checkpoint = sink->mark();
+    parent = sink->mark();
 
   try {
     // Prefer context-aware overloads
@@ -108,16 +113,16 @@ consteval auto adaptiveInvoke(const R &rule,
     if (sink) {
       Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error);
       finding.help = {meta::defineStaticString(std::string_view{exception.what()})};
-      finding.parent = checkpoint;
+      finding.parent = parent;
       sink->record(finding);
     }
   }
 
   if (sink) {
-    if (result and sink->movedFrom(checkpoint))
-      sink->rollback(checkpoint);
-    else if (not result and not sink->movedFrom(checkpoint))
-      sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
+    if (result)
+      sink->rollback(parent);
+    else if (not sink->movedFrom(parent))
+      sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent));
   }
 
   return result;
@@ -131,13 +136,26 @@ struct All final {
       : children(rules...) {
   }
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
-    template for (const Rule auto &rule : children) {
-      const ValidationCheck result = adaptiveInvoke(rule, ctx);
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+    usize parent{noParent};
 
-      if (not result)
+    if (sink)
+      parent = sink->mark();
+
+    template for (const Rule auto &rule : children) {
+      const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
+
+      if (not result) {
+        if (sink and not sink->movedFrom(parent))
+          sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent));
+
         return result;
+      }
     }
+
+    if (sink)
+      sink->rollback(parent);
 
     return ValidationStatus::Satisfied;
   }
@@ -151,18 +169,35 @@ struct Any final {
       : children(rules...) {
   }
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+    usize parent{noParent};
+
+    if (sink)
+      parent = sink->mark();
+
     ValidationStatus status = ValidationStatus::Unsatisfied;
 
     template for (const Rule auto &rule : children) {
-      const ValidationCheck result = adaptiveInvoke(rule, ctx);
+      usize checkpoint{noParent};
 
-      match (result.status()) {
-        using enum ValidationStatus;
-        case Satisfied => return result;
-        case InvalidDomain => status = InvalidDomain;
-        case Unsatisfied =>;
+      if (sink)
+        checkpoint = sink->mark();
+
+      const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
+
+      if (result) {
+        if (sink)
+          sink->rollback(parent);
+
+        return result;
       }
+
+      if (sink and not sink->movedFrom(checkpoint))
+        sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent));
+
+      if (result.status() == ValidationStatus::InvalidDomain)
+        status = ValidationStatus::InvalidDomain;
     }
 
     return status;
@@ -173,15 +208,41 @@ template <Rule R>
 struct Negate {
   [[no_unique_address]] R rule;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
-    ValidationCheck result = adaptiveInvoke(rule, ctx);
-    return match (result.status()) -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+    usize parent{noParent};
+
+    if (sink)
+      parent = sink->mark();
+
+    ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
+
+    match (result.status()) {
       using enum ValidationStatus;
 
-      case Satisfied => Unsatisfied;
-      case Unsatisfied => Satisfied;
-      case InvalidDomain => InvalidDomain;
-    };
+      case Satisfied => {
+        if (sink) {
+          sink->rollback(parent);
+          sink->record(makeFinding(*this, ctx, ValidationCode::RuleUnsatisfied, Severity::Error, parent));
+        }
+
+        return Unsatisfied;
+      }
+      case Unsatisfied => {
+        if (sink)
+          sink->rollback(parent);
+
+        return Satisfied;
+      }
+      case InvalidDomain => {
+        if (sink and not sink->movedFrom(parent))
+          sink->record(makeFinding(rule, ctx, ValidationCode::InvalidDomain, Severity::Error, parent));
+
+        return InvalidDomain;
+      }
+    }
+
+    std::unreachable();
   }
 };
 
@@ -190,16 +251,49 @@ struct When {
   [[no_unique_address]] C condition;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
-    ValidationCheck result = adaptiveInvoke(condition, ctx);
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+    usize parent{};
 
-    return match (result.status()) -> ValidationCheck {
+    if (sink)
+      parent = sink->mark();
+
+    ValidationCheck result = adaptiveInvoke(condition, ctx, sink);
+
+    match (result.status()) {
       using enum ValidationStatus;
 
-      case Satisfied => adaptiveInvoke(requirement, ctx);
-      case Unsatisfied => Satisfied;
-      case InvalidDomain => result;
+      case Satisfied => {
+        if (sink)
+          sink->rollback(parent);
+
+        result = adaptiveInvoke(requirement, ctx, sink);
+
+        if (sink) {
+          if (result)
+            sink->rollback(parent);
+          else if (not sink->movedFrom(parent))
+            sink->record(
+                makeFinding(requirement, ctx, statusToCode(result.status()), Severity::Error, parent));
+        }
+
+        return result;
+      }
+      case Unsatisfied => {
+        if (sink)
+          sink->rollback(parent);
+
+        return Satisfied;
+      }
+      case InvalidDomain => {
+        if (sink and not sink->movedFrom(parent))
+          sink->record(makeFinding(condition, ctx, ValidationCode::InvalidDomain, Severity::Error, parent));
+
+        return result;
+      }
     };
+
+    std::unreachable();
   }
 };
 
@@ -208,15 +302,40 @@ struct Guard {
   [[no_unique_address]] P predicate;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
-    const ValidationCheck result = adaptiveInvoke(predicate, ctx);
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+    usize parent{noParent};
 
-    return match (result.status()) -> ValidationCheck {
+    if (sink)
+      parent = sink->mark();
+
+    ValidationCheck result = adaptiveInvoke(predicate, ctx, sink);
+
+    match (result.status()) {
       using enum ValidationStatus;
 
-      case Satisfied => adaptiveInvoke(requirement, ctx);
-      case Unsatisfied => InvalidDomain;
-      case InvalidDomain => result;
+      case Satisfied => {
+        if (sink)
+          sink->rollback(parent);
+
+        result = adaptiveInvoke(requirement, ctx, sink);
+
+        if (sink) {
+          if (result)
+            sink->rollback(parent);
+          else if (not sink->movedFrom(parent))
+            sink->record(
+                makeFinding(requirement, ctx, statusToCode(result.status()), Severity::Error, parent));
+        }
+
+        return result;
+      }
+      case _ => {
+        if (sink and not sink->movedFrom(parent))
+          sink->record(makeFinding(predicate, ctx, ValidationCode::GuardFailure, Severity::Error));
+
+        return InvalidDomain;
+      }
     };
   }
 };
@@ -226,17 +345,36 @@ struct Each {
   [[no_unique_address]] S selector;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
-    for (const Info mem : *selection.entities) {
-      ValidationCheck status = adaptiveInvoke(requirement, ctx.with(mem));
+    usize parent{noParent};
 
-      if (not status)
-        return status;
+    if (sink)
+      parent = sink->mark();
+
+    for (const Info mem : *selection.entities) {
+      usize checkpoint{noParent};
+
+      if (sink)
+        checkpoint = sink->mark();
+
+      ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
+
+      if (not result) {
+        if (sink and not sink->movedFrom(checkpoint))
+          sink->record(
+              makeFinding(requirement, ctx.with(mem), statusToCode(result.status()), Severity::Error));
+
+        return result;
+      }
     }
+
+    if (sink)
+      sink->rollback(parent);
 
     return ValidationStatus::Satisfied;
   }
@@ -247,26 +385,42 @@ struct Exists {
   [[no_unique_address]] S selector;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
-    ValidationStatus result{ValidationStatus::Unsatisfied};
+    usize parent{noParent};
+
+    if (sink)
+      parent = sink->mark();
+
+    ValidationStatus status{ValidationStatus::Unsatisfied};
 
     for (const Info mem : *selection.entities) {
-      const ValidationCheck status = adaptiveInvoke(requirement, ctx.with(mem));
+      usize checkpoint{noParent};
 
-      match (status.status()) {
-        using enum ValidationStatus;
+      if (sink)
+        checkpoint = sink->mark();
 
-        case Satisfied => return Satisfied;
-        case InvalidDomain => result = InvalidDomain;
-        case _ =>;
+      ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
+
+      if (result) {
+        if (sink)
+          sink->rollback(parent);
+
+        return result;
       }
+
+      if (sink and not sink->movedFrom(checkpoint))
+        sink->record(makeFinding(requirement, ctx.with(mem), statusToCode(result.status()), Severity::Error));
+
+      if (result.status() == ValidationStatus::InvalidDomain)
+        status = ValidationStatus::InvalidDomain;
     }
 
-    return result;
+    return status;
   }
 };
 
@@ -274,11 +428,35 @@ template <Callable F>
 struct PredicateRule {
   [[no_unique_address]] F callable;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const {
-    if constexpr (requires { callable.callable(ctx); }) {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
+      const std::optional<FindingSink &> sink = std::nullopt) const {
+    if constexpr (requires { normalize(callable.callable(ctx, sink)); }) {
+      return normalize(callable.callable(ctx, sink));
+    } else if constexpr (requires { normalize(callable.callable(ctx)); }) {
       return normalize(callable.callable(ctx));
     } else {
-      return normalize(callable.callable(ctx.current()));
+      static_assert(not(
+                        requires { callable.callable(ctx, sink); } or requires { callable.callable(ctx); }),
+          format::message(Severity::Error, ValidationCode::ConstraintFailed)
+              .context("Predicate callable adaptive invocation")
+              .field("callable", meta::displayStringOf(^^callable))
+              .note("`callable.callable(ctx)` returns non normalizable type")
+              .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
+
+      // Fall back to the raw reflection
+      if constexpr (requires { normalize(callable.callable(ctx.current(), sink)); }) {
+        return normalize(callable.callable(ctx.current(), sink));
+      } else if constexpr (requires { normalize(callable.callable(ctx.current())); }) {
+        return normalize(callable.callable(ctx.current()));
+      }
+
+      else {
+        static_assert(false,
+            format::message(Severity::Error, ValidationCode::UnsupportedRule)
+                .context("Predicate callable adaptive invocation")
+                .field("rule", meta::displayStringOf(^^callable))
+                .help("Predicate callable must must accept either `ValidationContext` or `meta::info`"));
+      }
     }
   }
 };
