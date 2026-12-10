@@ -6,9 +6,32 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-10
+
 ### Added
 
-- Added the standalone `Miracle.Color` (checked sRGB8, strict `#RGB`/`#RRGGBB` parsing, HSV conversion) and `Miracle.Format` (compile-time `Message` and styled `Fragment` in static storage, `CodeView`/`code()`, event/sink protocol with one shared layout and ANSI encoder) modules; `Severity`, `ColorMode` and `Presentation` moved to `Miracle`/Format; diagnostic code domains (`diagnostics` annotations, `DiagnosticCode`, `codeDescriptor`) live in Format with structural `std::string_view` payloads, so `Miracle.Diagnostics` no longer depends on `Miracle.StaticString`.
+- Added the experimental `Miracle.Validation` engine: rules, policies, selection, finding sinks, and compile-time or runtime `validate` through `ValidationSnapshot`; findings accept any `DiagnosticCode` enum and materialize as `Diagnostic`s.
+- Added `format::message(Severity, Code[, Fragment])`, which builds a compile-time diagnostic heading from an annotated enum code and its canonical message, and constexpr `codeDescriptor(code)`.
+- Added the `Miracle::Enum` concept; reusable concepts now live in `Miracle.Concepts`.
+- Added executable capability probes and `Miracle::capabilities` facts for C++29 `match`, `do` expressions, token-sequence injection, and structural `std::string_view`/`std::span`.
+
+### Changed
+
+- Moved the language baseline to C++29 (work in progress) and pinned the reference toolchain to `cxx29-2026.12.09` (`894a377a496ef90f86f8fee2f4d1aa94fc2d1d45`). Toolchain variables are now `CXX29_*`; CMake language level stays `26`, which the toolchain retargets at `-std=c++29`. CMake 4.5 is required.
+- `format::Message` and `format::Fragment` are single non-template types whose text lives in static storage; `Code<P, W>` is replaced by `CodeView` and `code(prefix, number, minimumDigits)`. Messages are compile-time only.
+- Format section-order violations are compile errors; an unterminated `char[N]` is rejected instead of truncated; `const char *` reads C text up to the first NUL, and exact bytes use `std::string_view` or `std::span<const char>`.
+- Diagnostic code domains (`diagnostics` annotations, `DiagnosticCode`, `DiagnosticCodeDescriptor`) moved to `Miracle.Format` with structural `std::string_view` payloads; `Miracle.Diagnostics` no longer imports `Miracle.StaticString`. The descriptor holds static views and is trivially copyable.
+- `FEA`, `ITR` and `SSTR` hard errors are annotated enums (`FeatureCode`, `IterCode`, `StaticStringError`); codes and message text are unchanged.
+
+### Fixed
+
+- The Switch test dependency no longer emits a deprecated octal-literal warning.
+
+## 0.6.0 - 2026-12-01
+
+### Added
+
+- Added the standalone `Miracle.Color` (checked sRGB8, strict `#RGB`/`#RRGGBB` parsing, HSV conversion) and `Miracle.Format` (inferred-capacity `Message`, styled `Fragment`, typed `Code`, event/sink protocol with one shared layout and ANSI encoder) modules; `Severity`, `ColorMode` and `Presentation` moved to `Miracle`/Format.
 - Split the monolithic `Miracle` module into independently importable named modules (`Miracle.Diagnostics`, `Error`, `Panic`, `Fs`, `Concepts`, `Memory`, `Profiling`, `Debug`, `Bitflags`, `Iter`, …) behind the unchanged `import Miracle;` umbrella; `Miracle.Iter` and the Meta Query implementation are decomposed into acyclic interface partitions.
 - Added lazy `Iter` pipelines with universal range/integer/Option/Result construction, adaptive tuple/reflected-aggregate callable invocation, positional slicing, Rust-inspired adaptors and terminals, and standard-range capability preservation.
 - Added standard-backed `empty`, `once`, `repeat`, and `repeatN` Iter sources plus allocation-free `onceWith`, `repeatWith`, `fromFn`, and `successors` generated sources.
@@ -29,10 +52,9 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ### Changed
 
-- Moved the language baseline to C++29 (work in progress) and promoted the immutable reference-toolchain baseline to `cxx29-2026.12.09` (`894a377a496ef90f86f8fee2f4d1aa94fc2d1d45`). Toolchain variables are now `CXX29_*`; CMake language level stays `26`, which the toolchain retargets at `-std=c++29`.
 - Miracle-authored hard errors in Feature (`FEA001-012`) and Iter (`ITR001-007`) are now Format-authored `error[CODE]: summary` messages with context and type fields; wording is unchanged. `Miracle.Iter` and `Miracle.Feature` now import `Miracle.Format`. See `docs/FORMAT.md`.
-- `format::Message::append(integer)` rejects integers wider than 64 bits (would have been truncated).
-- Format `Message`, `Fragment` and section methods read a `const char *` as C text up to the first NUL, and an unterminated array is a compile error; exact bytes use `std::string_view` or `std::span<const char>`.
+- `format::Message::append(integer)` rejects integers wider than 64 bits (would have been truncated); `Message` rejects a type-level capacity that would wrap `Capacity + 1`.
+- Format literal overloads (`Message`, `Fragment`, `Code`, section methods) read a `char[N]` as C text: content ends at the first NUL and never exceeds `N - 1` bytes (INV-REC-CAP-003); exact byte arrays use `fragment(std::array<char, N>)`.
 - `BasicStaticString` and `staticFormat` hard failures now report Format-authored messages (`error[SSTR001]`–`error[SSTR004]`) with the same summary text; `Miracle.StaticString` imports `Miracle.Format`.
 - `Error::display` now renders through the shared Format ANSI encoder; coloured chain labels emit `ESC[38;5;3m` instead of `ESC[33m` (same colour on 256-colour terminals).
 - Promoted the immutable reference-toolchain baseline to `cxx26-2026.10.27` (`b56ae4e61cf1f46495f0fb08f2b9fc270aad162c`).
