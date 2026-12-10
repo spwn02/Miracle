@@ -137,3 +137,16 @@ struct NormalizableInteger final {
 
 static_assert(Rule<NormalizableInteger>);
 static_assert(valid<User, SingleRule<NormalizableInteger>>());
+
+// `require` throws a catchable `ValidationError` carrying the failed check.
+consteval auto caughtRequirement() -> bool {
+  try {
+    require<User, SingleRule<Fail>>();
+  } catch (const ValidationError &error) {
+    return error.subject() == (^^User) and error.check().status() == Unsatisfied and
+           error.message().starts_with("error[VAL001]: ") and
+           error.what()[error.message().size()] == '\0'; // NOLINT
+  }
+  return false;
+}
+static_assert(caughtRequirement());

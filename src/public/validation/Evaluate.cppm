@@ -83,8 +83,43 @@ template <class T, Policy P>
   return snapshot.get().describe(location);
 }
 
-/// Aborts constant evaluation when `info` violates `P`. The uncaught `std::meta::exception` carries the
-/// findings rendered through `format::Message`, which the compiler prints with its own location.
+/// Thrown by `require` when a subject violates a policy. Uncaught, it aborts constant evaluation and the
+/// compiler prints `what()`; caught, it exposes the failed check and its findings.
+class ValidationError final : public std::exception {
+public:
+  constexpr ValidationError(ValidationCheck check, Info subject, std::string_view text) noexcept
+      : check_(check)
+      , subject_(subject)
+      , text_(text) {
+  }
+
+  /// Findings rendered through `format::Message`; NUL-terminated static storage.
+  [[nodiscard]] constexpr auto what() const noexcept -> const char * override {
+    return text_.data();
+  }
+
+  /// The failed check, including its findings.
+  [[nodiscard]] constexpr auto check() const noexcept -> ValidationCheck {
+    return check_;
+  }
+
+  /// The entity that failed validation.
+  [[nodiscard]] constexpr auto subject() const noexcept -> Info {
+    return subject_;
+  }
+
+  /// Same text as `what()`, with its size.
+  [[nodiscard]] constexpr auto message() const noexcept -> std::string_view {
+    return text_;
+  }
+
+private:
+  ValidationCheck check_;
+  Info subject_;
+  std::string_view text_;
+};
+
+/// Aborts constant evaluation with a `ValidationError` when `info` violates `P`.
 template <Policy P>
 consteval auto require(Info info, Access access = Access::current()) -> void {
   const ValidationCheck result = check<P>(info, access);
@@ -97,7 +132,7 @@ consteval auto require(Info info, Access access = Access::current()) -> void {
                                           .field("subject", meta::displayStringOf(info))
                                           .view()
                                     : result.message();
-  throw meta::exception{text, info};
+  throw ValidationError{result, info, text};
 }
 
 template <class T, Policy P>
