@@ -136,13 +136,13 @@ struct All final {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    const usize mark = sink ? sink->mark() : 0;
+    const usize parent = sink ? sink->mark() : 0;
 
     template for (const Rule auto &rule : children) {
       const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
 
       if (not result) {
-        if (sink and not sink->movedFrom(mark))
+        if (sink and not sink->movedFrom(parent))
           sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
 
         return result;
@@ -150,7 +150,7 @@ struct All final {
     }
 
     if (sink)
-      sink->rollback(mark);
+      sink->rollback(parent);
 
     return ValidationStatus::Satisfied;
   }
@@ -166,7 +166,7 @@ struct Any final {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    const usize mark = sink ? sink->mark() : 0;
+    const usize parent = sink ? sink->mark() : 0;
     ValidationStatus status = ValidationStatus::Unsatisfied;
 
     template for (const Rule auto &rule : children) {
@@ -176,7 +176,7 @@ struct Any final {
       if (result) {
         // A satisfied alternative discards the evidence of every failed one before it.
         if (sink)
-          sink->rollback(mark);
+          sink->rollback(parent);
 
         return result;
       }
@@ -198,39 +198,36 @@ struct Negate {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    usize parent{noParent};
+    const usize parent = sink ? sink->mark() : 0;
+    const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
 
-    if (sink)
-      parent = sink->mark();
-
-    ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
-
-    match (result.status()) {
+    return match (result.status()) -> ValidationCheck {
       using enum ValidationStatus;
 
-      case Satisfied => {
-        if (sink) {
-          sink->rollback(parent);
-          sink->record(makeFinding(*this, ctx, ValidationCode::RuleUnsatisfied, Severity::Error, parent));
-        }
+      // The child's own evidence was already discarded; the violation is the negation's.
+      case Satisfied =>
+        do {
+          if (sink)
+            sink->record(makeFinding(*this, ctx, ValidationCode::RuleUnsatisfied, Severity::Error));
 
-        return Unsatisfied;
-      }
-      case Unsatisfied => {
-        if (sink)
-          sink->rollback(parent);
+          do_return Unsatisfied;
+        };
+      // The child's failure is the negation's success.
+      case Unsatisfied =>
+        do {
+          if (sink)
+            sink->rollback(parent);
 
-        return Satisfied;
-      }
-      case InvalidDomain => {
-        if (sink and not sink->movedFrom(parent))
-          sink->record(makeFinding(rule, ctx, ValidationCode::InvalidDomain, Severity::Error, parent));
+          do_return Satisfied;
+        };
+      case InvalidDomain =>
+        do {
+          if (sink and not sink->movedFrom(parent))
+            sink->record(makeFinding(rule, ctx, ValidationCode::InvalidDomain, Severity::Error));
 
-        return InvalidDomain;
-      }
-    }
-
-    std::unreachable();
+          do_return InvalidDomain;
+        };
+    };
   }
 };
 
@@ -241,47 +238,41 @@ struct When {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    usize parent{};
+    const usize parent = sink ? sink->mark() : 0;
+    const ValidationCheck result = adaptiveInvoke(condition, ctx, sink);
 
-    if (sink)
-      parent = sink->mark();
-
-    ValidationCheck result = adaptiveInvoke(condition, ctx, sink);
-
-    match (result.status()) {
+    return match (result.status()) -> ValidationCheck {
       using enum ValidationStatus;
 
-      case Satisfied => {
-        if (sink)
-          sink->rollback(parent);
+      case Satisfied =>
+        do {
+          const ValidationCheck required = adaptiveInvoke(requirement, ctx, sink);
 
-        result = adaptiveInvoke(requirement, ctx, sink);
+          if (sink) {
+            if (required)
+              sink->rollback(parent);
+            else if (not sink->movedFrom(parent))
+              sink->record(makeFinding(requirement, ctx, statusToCode(required.status()), Severity::Error));
+          }
 
-        if (sink) {
-          if (result)
+          do_return required;
+        };
+      // An unmet condition skips the requirement; its failure is not a violation.
+      case Unsatisfied =>
+        do {
+          if (sink)
             sink->rollback(parent);
-          else if (not sink->movedFrom(parent))
-            sink->record(
-                makeFinding(requirement, ctx, statusToCode(result.status()), Severity::Error, parent));
-        }
 
-        return result;
-      }
-      case Unsatisfied => {
-        if (sink)
-          sink->rollback(parent);
+          do_return Satisfied;
+        };
+      case InvalidDomain =>
+        do {
+          if (sink and not sink->movedFrom(parent))
+            sink->record(makeFinding(condition, ctx, ValidationCode::InvalidDomain, Severity::Error));
 
-        return Satisfied;
-      }
-      case InvalidDomain => {
-        if (sink and not sink->movedFrom(parent))
-          sink->record(makeFinding(condition, ctx, ValidationCode::InvalidDomain, Severity::Error, parent));
-
-        return result;
-      }
+          do_return result;
+        };
     };
-
-    std::unreachable();
   }
 };
 
@@ -292,39 +283,28 @@ struct Guard {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    usize parent{noParent};
+    const usize parent = sink ? sink->mark() : 0;
+    const ValidationCheck result = adaptiveInvoke(predicate, ctx, sink);
 
-    if (sink)
-      parent = sink->mark();
+    if (result) {
+      const ValidationCheck required = adaptiveInvoke(requirement, ctx, sink);
 
-    ValidationCheck result = adaptiveInvoke(predicate, ctx, sink);
-
-    match (result.status()) {
-      using enum ValidationStatus;
-
-      case Satisfied => {
-        if (sink)
+      if (sink) {
+        if (required)
           sink->rollback(parent);
-
-        result = adaptiveInvoke(requirement, ctx, sink);
-
-        if (sink) {
-          if (result)
-            sink->rollback(parent);
-          else if (not sink->movedFrom(parent))
-            sink->record(
-                makeFinding(requirement, ctx, statusToCode(result.status()), Severity::Error, parent));
-        }
-
-        return result;
+        else if (not sink->movedFrom(parent))
+          sink->record(makeFinding(requirement, ctx, statusToCode(required.status()), Severity::Error));
       }
-      case _ => {
-        if (sink and not sink->movedFrom(parent))
-          sink->record(makeFinding(predicate, ctx, ValidationCode::GuardFailure, Severity::Error));
 
-        return InvalidDomain;
-      }
-    };
+      return required;
+    }
+
+    // A failed prerequisite puts the subject outside the domain: report it as `GuardFailure`, with the
+    // prerequisite's own evidence as its cause.
+    if (sink)
+      sink->wrap(parent, makeFinding(*this, ctx, ValidationCode::GuardFailure, Severity::Error));
+
+    return ValidationStatus::InvalidDomain;
   }
 };
 
@@ -339,7 +319,7 @@ struct Each {
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
-    const usize mark = sink ? sink->mark() : 0;
+    const usize parent = sink ? sink->mark() : 0;
 
     for (const Info mem : *selection.entities) {
       const usize checkpoint = sink ? sink->mark() : 0;
@@ -355,7 +335,7 @@ struct Each {
     }
 
     if (sink)
-      sink->rollback(mark);
+      sink->rollback(parent);
 
     return ValidationStatus::Satisfied;
   }
@@ -372,7 +352,7 @@ struct Exists {
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
-    const usize mark = sink ? sink->mark() : 0;
+    const usize parent = sink ? sink->mark() : 0;
     ValidationStatus status{ValidationStatus::Unsatisfied};
 
     for (const Info mem : *selection.entities) {
@@ -381,7 +361,7 @@ struct Exists {
 
       if (result) {
         if (sink)
-          sink->rollback(mark);
+          sink->rollback(parent);
 
         return result;
       }
