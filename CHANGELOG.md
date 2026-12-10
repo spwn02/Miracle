@@ -6,6 +6,8 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ## Unreleased
 
+## 0.6.2 - 2026-12-10
+
 ### Changed
 
 - `format::Message` lines use the diagnostic renderer's gutter layout (` --> context`, `  |`, `  = key: value`, `  = note:`, `  = help:`) with no blank lines between sections; Format exports the shared `sourceStyle`, `auxiliaryStyle` and `helpStyle`.

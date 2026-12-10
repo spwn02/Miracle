@@ -15,7 +15,7 @@ body:
     attributes:
       label: "Affected revision"
       description: "Identify a release tag, branch and commit, or enter `Unknown`."
-      placeholder: "v0.6.1, commit SHA, or Unknown"
+      placeholder: "v0.6.2, commit SHA, or Unknown"
     validations:
       required: true
   - type: dropdown

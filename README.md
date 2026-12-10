@@ -136,7 +136,7 @@ target_link_libraries(my_target PRIVATE Miracle::Miracle)
 After installing Miracle:
 
 ```cmake
-find_package(Miracle 0.6.1 CONFIG REQUIRED)
+find_package(Miracle 0.6.2 CONFIG REQUIRED)
 target_link_libraries(my_target PRIVATE Miracle::Miracle)
 ```
 
