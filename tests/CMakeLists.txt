@@ -454,3 +454,12 @@ miracle_add_compile_fail_test(
 miracle_add_compile_fail_test(
   ValidationRequireFailed compile-fail/validation-require-failed.cpp
   "error[VAL001]: subject must declare a `name` member")
+miracle_add_compile_fail_test(
+  ValidationContextPrecedence compile-fail/validation-context-precedence.cpp
+  "error[VAL003]: validation constraint failed")
+miracle_add_compile_fail_test(
+  ValidationInvalidRule compile-fail/validation-invalid-rule.cpp
+  "because 'InvalidPolicy' does not satisfy 'Policy'")
+miracle_add_compile_fail_test(
+  ValidationUnexpectedException compile-fail/validation-unexpected-exception.cpp
+  "exception thrown here was not caught within the constant expression")

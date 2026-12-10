@@ -525,6 +525,12 @@ auto containsCode(const Diagnostic &diagnostic, Code code) -> bool {
   Switch::check(not report);
 }
 
+template <class Snapshot>
+concept AcceptedForDouble =
+    requires(Snapshot snapshot) { meta::validate<double, SingleRule<Pass>>(snapshot); };
+
+static_assert(not AcceptedForDouble<meta::ValidationSnapshot<int, SingleRule<Pass>>>);
+
 } // namespace validationAcceptance
 
 consteval {
