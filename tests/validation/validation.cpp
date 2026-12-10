@@ -1,6 +1,5 @@
 import std;
 import Miracle;
-import Switch;
 
 using namespace std::string_view_literals;
 
@@ -34,7 +33,7 @@ struct HasId final {
   [[nodiscard]] static consteval auto explain(const meta::ValidationContext &ctx, ValidationStatus status)
       -> Finding {
     ValidationCode code = match (status) {
-      case ValidationStatus::Satisfied => return {};
+      case ValidationStatus::Satisfied => return Finding{};
       case _ => statusToCode(status);
     };
 
@@ -47,18 +46,18 @@ struct HasIdNoExplain final {
 
   static constexpr auto help = "Declare an appropriate id field"sv;
 
-  [[nodiscard]] static consteval auto check(Info subject,
+  [[nodiscard]] static consteval auto check(const ValidationContext &ctx,
       std::optional<FindingSink &> sink = std::nullopt) noexcept -> bool {
-    const bool valid = std::meta::identifier_of(subject) == "id" and std::meta::type_of(subject) == ^^int;
+    const bool valid =
+        std::meta::identifier_of(ctx.current()) == "id" and std::meta::type_of(ctx.current()) == ^^int;
 
-    if (sink and not valid) {
-      sink->record(makeFinding(HasId{},
-          {.root = subject, .current = subject, .access = Access::current()},
-          ValidationCode::RuleUnsatisfied,
-          Miracle::Severity::Error));
-    }
+    if (valid)
+      return true;
 
-    return valid;
+    if (sink)
+      sink->record(makeFinding(HasId{}, ctx, ValidationCode::RuleUnsatisfied, Miracle::Severity::Error));
+
+    return false;
   }
 };
 
@@ -377,87 +376,7 @@ struct ParametrizedRule final {
   }
 };
 
-static_assert(rules::adaptiveInvoke(ParametrizedRule{true},
-    {
-        .root = ^^User,
-        .current = ^^User,
-        .access = Access::current(),
-    }));
-static_assert(not rules::adaptiveInvoke(ParametrizedRule{},
-    {
-        .root = ^^User,
-        .current = ^^User,
-        .access = Access::current(),
-    }));
+static_assert(rules::adaptiveInvoke(ParametrizedRule{true}, ValidationContext{^^User}));
+static_assert(not rules::adaptiveInvoke(ParametrizedRule{}, ValidationContext{^^User}));
 
 } // namespace fixtures
-
-namespace validation {
-
-[[= Switch::test]] auto sinkTest() {
-  FindingSink sink{};
-
-  // sink.record(makeFinding(HasId{},
-  //     {.root = ^^HasId, .current = ^^HasId, .access = Access::current()},
-  //     ValidationStatus::Unsatisfied));
-  // sink.record(makeFinding(HasIdNoExplain{},
-  //     {.root = ^^HasIdNoExplain, .current = ^^HasIdNoExplain, .access = Access::current()},
-  //     ValidationStatus::Unsatisfied));
-  // sink.record(makeFinding(HasIdInfoless{},
-  //     {.root = ^^HasIdInfoless, .current = ^^HasIdInfoless, .access = Access::current()},
-  //     ValidationStatus::Unsatisfied));
-  //
-  // Switch::require(sink.findings_[0].summary);
-  // Switch::check(Switch::eq(*sink.findings_[0].summary, HasId::summary));
-  // Switch::require(sink.findings_[0].help);
-  // Switch::check(Switch::eq(*sink.findings_[0].help, HasId::help));
-  // Switch::require(sink.findings_[1].summary);
-  // Switch::check(Switch::eq(*sink.findings_[1].summary, HasIdNoExplain::summary));
-  // Switch::require(sink.findings_[1].help);
-  // Switch::check(Switch::eq(*sink.findings_[1].help, HasIdNoExplain::help));
-  // Switch::require(not sink.findings_[2].summary);
-  // Switch::check(not sink.findings_[2].help);
-
-  // const Finding &finding = sink.findings[1];
-  //
-  // Diagnostic diagnostic = Diagnostic::error(finding.code);
-  //
-  // if (finding.summary) {
-  //   diagnostic = std::move(diagnostic).message(std::string{*finding.summary});
-  // }
-  //
-  // if (finding.help) {
-  //   diagnostic = std::move(diagnostic).help(std::string{*finding.help});
-  // }
-  //
-  // diagnostic = std::move(diagnostic).note(std::format("Rule: {}", finding.ruleName));
-  // diagnostic = std::move(diagnostic).note(std::format("Subject: {}", finding.subjectName));
-  // // if constexpr (false) {
-  // // } else {
-  // // diagnostic = std::move(diagnostic).note(std::format("Root: {}",
-  // meta::displayStringOf(hasIdCtx.root)));
-  // // diagnostic =
-  // //     std::move(diagnostic).note(std::format("Current: {}", meta::displayStringOf(hasIdCtx.current)));
-  // // diagnostic = std::move(diagnostic).note(std::format("Access: {}",
-  // // meta::displayStringOf(ctx.access)));
-  // // }
-  //
-  // std::println("{}",
-  //     render(diagnostic,
-  //         RenderOptions{
-  //             .color = ColorMode::Always,
-  //             .source = SourceMode::Snippet,
-  //             .detail = DetailMode::Full,
-  //             .presentation = Presentation::Terminal,
-  //         }));
-}
-
-[[= Switch::test]] constexpr auto validate() noexcept {
-  // auto cod = meta::validate<HasId, Identifiable>();
-}
-
-} // namespace validation
-
-consteval {
-  Switch::discover<^^validation>();
-}

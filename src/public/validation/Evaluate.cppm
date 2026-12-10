@@ -67,10 +67,6 @@ public:
     return snapshot_;
   }
 
-  [[nodiscard]] constexpr auto describe() const noexcept -> std::optional<Diagnostic> {
-    return snapshot_.describe();
-  }
-
 private:
   ValidationCheck snapshot_;
 };
@@ -83,9 +79,8 @@ template <class T, Policy P>
 
 template <class T, Policy P>
 [[nodiscard]] auto validate(const ValidationSnapshot<T, P> snapshot = validationSnapshot<T, P>(),
-    [[maybe_unused]] const std::source_location location = std::source_location::current())
-    -> std::optional<Diagnostic> {
-  return snapshot.describe();
+    const std::source_location location = std::source_location::current()) -> std::optional<Diagnostic> {
+  return snapshot.get().describe(location);
 }
 
 // template <Policy P>

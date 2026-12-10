@@ -37,12 +37,15 @@ add_executable(
   meta/query/barriers.cpp
   meta/query/lifetimes.cpp
   meta/query/interop.cpp
+  validation/acceptance.cpp
+  validation/diagnostics.cpp
+  validation/validation.cpp
   reflection.cpp
   static-string.cpp
   feature.cpp
   color.cpp
   format.cpp
-  validation.cpp)
+)
 
 target_compile_features(MiracleTests PRIVATE cxx_std_26)
 

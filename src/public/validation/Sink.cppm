@@ -162,9 +162,15 @@ public:
 
   [[nodiscard]] constexpr auto stability() const noexcept -> ValidationStability;
 
-  [[nodiscard]] constexpr auto describe() const noexcept -> std::optional<Diagnostic> {
-    if (findings_.size() > 1) {
-      // return Diagnostic::error(diagnostic_->findings[0].code);
+  [[nodiscard]] auto describe(std::source_location location = std::source_location::current()) const
+      -> std::optional<Diagnostic> {
+    if (findings_.size() > 0) {
+      Diagnostic diagnostic = generateDiagnostics(findings_.front(), location);
+
+      for (const Finding &finding : findings_ | std::views::drop(1)) {
+        diagnostic = std::move(diagnostic).cause(generateDiagnostics(finding, location));
+      }
+      return diagnostic;
     }
     return std::nullopt;
   }
@@ -173,6 +179,22 @@ private:
   ValidationStatus status_{ValidationStatus::InvalidDomain};
   std::span<const Finding> findings_;
   bool truncated_{};
+
+  [[nodiscard]] static constexpr auto generateDiagnostics(const Finding &finding,
+      std::source_location location) -> Diagnostic {
+    Diagnostic diagnostic = Diagnostic::fromCode(finding.severity, finding.code, location);
+
+    diagnostic = std::move(diagnostic).note(std::format("rule: {}", finding.ruleName));
+    diagnostic = std::move(diagnostic).note(std::format("subject: {}", finding.subjectName));
+
+    if (not finding.summary.empty())
+      diagnostic = std::move(diagnostic).message(std::string{finding.summary});
+
+    if (not finding.help.empty())
+      diagnostic = std::move(diagnostic).help(std::string{finding.help});
+
+    return diagnostic;
+  }
 };
 
 } // namespace Miracle::meta
