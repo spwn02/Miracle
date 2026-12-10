@@ -531,6 +531,27 @@ concept AcceptedForDouble =
 
 static_assert(not AcceptedForDouble<meta::ValidationSnapshot<int, SingleRule<Pass>>>);
 
+// A failed prerequisite is reported as `GuardFailure` with the prerequisite's evidence as its cause.
+[[= Switch::test]] auto guardEvidence() {
+  auto report = check<User, GuardShortCircuit>().describe();
+
+  Switch::require(report);
+  Switch::check(Switch::eq(report->code().numeric, codeDescriptor(ValidationCode::GuardFailure).numeric));
+  Switch::require(Switch::eq(report->causes().size(), usize{1}));
+  Switch::check(Switch::eq(
+      report->causes().front().code().numeric, codeDescriptor(ValidationCode::RuleUnsatisfied).numeric));
+}
+
+// Failed alternatives become sibling causes of one aggregate root, in evaluation order.
+[[= Switch::test]] auto alternativeOrder() {
+  auto report = validate<User, FailedAlternative>();
+
+  Switch::require(report);
+  Switch::require(Switch::eq(report->causes().size(), usize{2}));
+  Switch::check(Switch::eq(report->causes()[0].code().prefix, "TST"sv));
+  Switch::check(Switch::eq(report->causes()[1].code().prefix, "VAL"sv));
+}
+
 
 consteval {
   Switch::discover<^^validationAcceptance>();
