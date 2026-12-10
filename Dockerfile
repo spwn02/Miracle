@@ -3,12 +3,12 @@
 FROM ubuntu:22.04@sha256:08ea48a03a3e78ebc7cd526e6a275053223aadd88bfc09cc49b06d5281525fde
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG CXX29_SNAPSHOT=cxx29-2026.12.01.1
-ARG CXX29_REVISION=26d881b3f3769abc6b0482ff6bf5b90073355d70
-ARG CXX29_ASSET=clang-cxx29-2026.12.01.1-linux-x86_64
-ARG CXX29_ARCHIVE_SHA256=8f86e5ce080fb69fdcb709c55fc6a42f1359bcf9cac8cb0fbe388bf3a99807fd
-ARG CXX29_MANIFEST_SHA256=f886e1e083cbe895514dafb6ed9510c62bf4d8067ca2ce136fb8c748f05cb334
-ARG CXX29_SUMS_SHA256=d21d8af772ae30d9911a776c916e71158827a63062041d203f740900026c71d9
+ARG CXX29_SNAPSHOT=cxx29-2026.12.09
+ARG CXX29_REVISION=894a377a496ef90f86f8fee2f4d1aa94fc2d1d45
+ARG CXX29_ASSET=clang-cxx29-2026.12.09-linux-x86_64
+ARG CXX29_ARCHIVE_SHA256=8797e6fc8aece9a93a6bd754718ce73ecf95ee8633113d645d070eb6aca91327
+ARG CXX29_MANIFEST_SHA256=8ee1319f710581d95c9b21ba6fa4199fd8ca6e700d1ae94e0c3b97ee784b12c7
+ARG CXX29_SUMS_SHA256=215a461e95631809909b8e90dc1b56e4eea908ec36ec6636fbc9d6026ccad02a
 ARG NVIM_VERSION=0.12.5
 ARG NVIM_SHA256=bce0f56eda1f1b1db6eee8f4133d7a38813ea07933837dd1777411ca384c6875
 ARG NINJA_VERSION=1.13.2
@@ -89,12 +89,12 @@ RUN set -eux; \
     rm /tmp/nvim.tar.gz; \
     /opt/nvim-linux-x86_64/bin/nvim --version
 
-ENV CXX29_TOOLCHAIN_ROOT=/opt/cxx29/clang-cxx29-2026.12.01.1
-ENV CXX29_CMAKE_TOOLCHAIN_FILE=/opt/cxx29/clang-cxx29-2026.12.01.1/share/clang-cxx29/toolchain.cmake
-ENV CC=/opt/cxx29/clang-cxx29-2026.12.01.1/bin/clang
-ENV CXX=/opt/cxx29/clang-cxx29-2026.12.01.1/bin/clang++
-ENV PATH="/opt/nvim-linux-x86_64/bin:/opt/ninja:/opt/cmake/bin:/opt/cxx29/clang-cxx29-2026.12.01.1/bin:${PATH}"
-ENV LD_LIBRARY_PATH=/opt/cxx29/clang-cxx29-2026.12.01.1/lib/x86_64-unknown-linux-gnu
+ENV CXX29_TOOLCHAIN_ROOT=/opt/cxx29/clang-cxx29-2026.12.09
+ENV CXX29_CMAKE_TOOLCHAIN_FILE=/opt/cxx29/clang-cxx29-2026.12.09/share/clang-cxx29/toolchain.cmake
+ENV CC=/opt/cxx29/clang-cxx29-2026.12.09/bin/clang
+ENV CXX=/opt/cxx29/clang-cxx29-2026.12.09/bin/clang++
+ENV PATH="/opt/nvim-linux-x86_64/bin:/opt/ninja:/opt/cmake/bin:/opt/cxx29/clang-cxx29-2026.12.09/bin:${PATH}"
+ENV LD_LIBRARY_PATH=/opt/cxx29/clang-cxx29-2026.12.09/lib/x86_64-unknown-linux-gnu
 ENV LANG=C.UTF-8
 
 # Default non-root Docker user; bind mounts may override to matching host UID/GID.

@@ -43,7 +43,7 @@ Miracle currently targets:
 - the complete C++29-and-earlier language and standard-library model
 - CMake 4.5 or newer
 - Ninja
-- [`spwn02/clang-cxx26:cxx29`](https://github.com/spwn02/clang-cxx26/tree/cxx29) and its matching libc++ as the reference implementation, pinned in CI to the immutable `cxx29-2026.12.01.1` snapshot.
+- [`spwn02/clang-cxx26:cxx29`](https://github.com/spwn02/clang-cxx26/tree/cxx29) and its matching libc++ as the reference implementation, pinned in CI to the immutable `cxx29-2026.12.09` snapshot.
 
 `master` is intentionally free to adopt any standardized facility through C++29 as soon as it improves the design, even when mainstream compiler/library implementations have not caught up yet. GCC compatibility is developed separately and may trail `master`.
 

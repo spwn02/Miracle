@@ -27,7 +27,7 @@ body:
     attributes:
       label: "Compiler and toolchain identity"
       description: "Include the exact `clang-cxx29` snapshot/source revision or GCC/libstdc++ version. Enter `Unknown` only if unobtainable."
-      placeholder: "cxx29-2026.12.01.1 / revision, GCC version, or Unknown"
+      placeholder: "cxx29-2026.12.09 / revision, GCC version, or Unknown"
     validations:
       required: true
   - type: input

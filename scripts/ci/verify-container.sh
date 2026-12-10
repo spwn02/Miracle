@@ -17,8 +17,8 @@ source "$CXX29_TOOLCHAIN_ROOT/share/clang-cxx29/activate.sh"
 test "$CXX" = "$CXX29_TOOLCHAIN_ROOT/bin/clang++"
 python3 scripts/ci/verify-reference-toolchain.py \
   --manifest "$CXX29_TOOLCHAIN_ROOT/share/clang-cxx29/manifest.json" \
-  --snapshot cxx29-2026.12.01.1 \
-  --revision 26d881b3f3769abc6b0482ff6bf5b90073355d70 \
+  --snapshot cxx29-2026.12.09 \
+  --revision 894a377a496ef90f86f8fee2f4d1aa94fc2d1d45 \
   --root "$CXX29_TOOLCHAIN_ROOT"
 cmake --version
 "$CXX" --version

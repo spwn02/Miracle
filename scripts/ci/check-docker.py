@@ -19,9 +19,9 @@ def check(root: Path) -> list[str]:
     )
 
     for key, value in {
-        "CXX29_SNAPSHOT": "cxx29-2026.12.01.1",
-        "CXX29_REVISION": "26d881b3f3769abc6b0482ff6bf5b90073355d70",
-        "CXX29_ASSET": "clang-cxx29-2026.12.01.1-linux-x86_64",
+        "CXX29_SNAPSHOT": "cxx29-2026.12.09",
+        "CXX29_REVISION": "894a377a496ef90f86f8fee2f4d1aa94fc2d1d45",
+        "CXX29_ASSET": "clang-cxx29-2026.12.09-linux-x86_64",
     }.items():
         if f"{key}: {value}" not in ci or f"ARG {key}={value}" not in docker:
             faults.append(f"{key} must match pinned reference CI")

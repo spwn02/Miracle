@@ -47,7 +47,7 @@ Other toolchains become eligible for `master` support when they implement the re
 
 The compiler alone is not the reference unit: its matching libc++ headers, binaries, ABI runtime, and C++ module sources/metadata belong to the same validated toolchain build. Deliberately mixing components from unrelated toolchain revisions is unsupported.
 
-The mutable development channel is `clang-cxx26:cxx29`. CI and releases never follow it directly. The currently validated immutable reference is `cxx29-2026.12.01.1`, built from source revision `26d881b3f3769abc6b0482ff6bf5b90073355d70`.
+The mutable development channel is `clang-cxx26:cxx29`. CI and releases never follow it directly. The currently validated immutable reference is `cxx29-2026.12.09`, built from source revision `894a377a496ef90f86f8fee2f4d1aa94fc2d1d45`.
 
 The earlier `cxx26-2026.10.27` (`b56ae4e61cf1f46495f0fb08f2b9fc270aad162c`) and `p2996-2026.08.23.2` snapshots remain immutable provenance for earlier releases, but are no longer the current reference baseline.
 

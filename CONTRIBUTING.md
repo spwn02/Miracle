@@ -23,9 +23,9 @@ The current Miracle reference CI configuration pins:
 
 | Component | Verified CI identity |
 | --- | --- |
-| Immutable toolchain snapshot | `cxx29-2026.12.01.1` |
-| Source revision | `26d881b3f3769abc6b0482ff6bf5b90073355d70` |
-| Linux x86_64 asset | `clang-cxx29-2026.12.01.1-linux-x86_64` |
+| Immutable toolchain snapshot | `cxx29-2026.12.09` |
+| Source revision | `894a377a496ef90f86f8fee2f4d1aa94fc2d1d45` |
+| Linux x86_64 asset | `clang-cxx29-2026.12.09-linux-x86_64` |
 | CI CMake version | `4.5.1` |
 
 These values describe the repository's **currently pinned CI snapshot**, not a promise that the mutable toolchain branch or latest published compiler release will always have the same revision. The source of truth for future CI changes is [`.github/workflows/ci.yml`](.github/workflows/ci.yml).

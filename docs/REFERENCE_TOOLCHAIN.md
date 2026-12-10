@@ -146,8 +146,8 @@ Two identities must remain distinct:
 cxx29
   mutable development branch (not an immutable build input)
 
-cxx29-2026.12.01.1
-  immutable reference snapshot pinned by Miracle CI as of 2026-12-01
+cxx29-2026.12.09
+  immutable reference snapshot pinned by Miracle CI as of 2026-12-09
 ```
 
 The pinned reference version is defined by `.github/workflows/ci.yml`; documentation describing it must be reconciled whenever that workflow changes. A newer snapshot published by the compiler project is not automatically Miracle's validated baseline.
@@ -166,12 +166,12 @@ The snapshot rules are:
 6. CI and released library versions pin snapshots, never the moving `cxx29` branch.
 7. The development branch remains free to advance independently after a snapshot is published.
 
-The reference snapshot pinned by Miracle CI as of 2026-12-01 is:
+The reference snapshot pinned by Miracle CI as of 2026-12-09 is:
 
 ```text
-snapshot: cxx29-2026.12.01.1
-source revision: 26d881b3f3769abc6b0482ff6bf5b90073355d70
-asset: clang-cxx29-2026.12.01.1-linux-x86_64
+snapshot: cxx29-2026.12.09
+source revision: 894a377a496ef90f86f8fee2f4d1aa94fc2d1d45
+asset: clang-cxx29-2026.12.09-linux-x86_64
 ```
 
 Miracle's reference CI verifies the corresponding published asset's checksums and manifest, including its source revision, before compiling. This statement concerns the snapshot actually selected by Miracle, rather than all snapshots available from the compiler's release channel.
@@ -227,15 +227,15 @@ Official Miracle and Switch releases are built from `master`.
 
 Release workflows verify that the tag resolves to `master` history and attach deterministic `release-metadata.json`. The metadata records the exact project source commit together with the immutable validated reference snapshot, its source revision, and artifact identity.
 
-For the reference snapshot pinned by Miracle's CI configuration on 2026-12-01:
+For the reference snapshot pinned by Miracle's CI configuration on 2026-12-09:
 
 ```text
 Miracle reference/release provenance
   source branch:        master
   reference repository: spwn02/clang-cxx26
   development branch:   cxx29
-  reference snapshot:   cxx29-2026.12.01.1
-  toolchain revision:   26d881b3f3769abc6b0482ff6bf5b90073355d70
+  reference snapshot:   cxx29-2026.12.09
+  toolchain revision:   894a377a496ef90f86f8fee2f4d1aa94fc2d1d45
 ```
 
 Individual GitHub Releases retain their own validated provenance in `release-metadata.json`; historical releases must not be retroactively described as built using the newest CI snapshot. Switch releases similarly retain their own release-specific reference metadata.
