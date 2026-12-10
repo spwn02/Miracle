@@ -114,28 +114,28 @@ public:
   /// Creates a debug diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto debug(Code code,
-      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
+      std::source_location location = std::source_location::current()) -> Diagnostic {
     return Diagnostic{Severity::Debug, codeDescriptor(code), location};
   }
 
   /// Creates a note diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto note(Code code,
-      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
+      std::source_location location = std::source_location::current()) -> Diagnostic {
     return Diagnostic{Severity::Note, codeDescriptor(code), location};
   }
 
   /// Creates a warning diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto warning(Code code,
-      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
+      std::source_location location = std::source_location::current()) -> Diagnostic {
     return Diagnostic{Severity::Warning, codeDescriptor(code), location};
   }
 
   /// Creates an error diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto error(Code code,
-      std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
+      std::source_location location = std::source_location::current()) -> Diagnostic {
     return Diagnostic{Severity::Error, codeDescriptor(code), location};
   }
 

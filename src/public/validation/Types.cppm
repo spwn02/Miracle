@@ -26,6 +26,7 @@ enum class[[ = diagnostics::prefix("VAL"), = diagnostics::align(3) ]] Validation
   RuleUnsatisfied[[= diagnostics::message("rule condition was not satisfied")]],
   InvalidDomain[[= diagnostics::message("object of an invalid domain was supplied")]],
   ConstraintFailed[[= diagnostics::message("validation constraint failed")]],
+  RequirementFailed[[= diagnostics::message("validation requirement failed")]],
   UnsupportedRule[[= diagnostics::message("unsupported rule interface")]],
   GuardFailure[[= diagnostics::message("guard condition failed")]],
   MissingAlternative[[= diagnostics::message("no alternative condition provided")]],
