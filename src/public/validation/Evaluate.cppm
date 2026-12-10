@@ -22,73 +22,75 @@ struct ValidationConfig final {
   bool trace{};
 };
 
-template <class T, Policy P>
-[[nodiscard]] consteval auto check(std::meta::access_context access = std::meta::access_context::current())
+template <Policy P>
+[[nodiscard]] consteval auto check(const Info info, const Access access = Access::current())
     -> ValidationCheck {
-  ValidationContext ctx{
-      .root = ^^T,
-      .current = ^^T,
-      .access = access,
-  };
+  const ValidationContext ctx{info, access};
   constexpr auto policy = P::rules();
 
-  return rules::adaptiveInvoke(policy, ctx);
-}
+  FindingSink sink{};
+  const usize checkpoint = sink.mark();
 
-template <Policy P>
-[[nodiscard]] consteval auto check(std::meta::info info,
-    std::meta::access_context access = std::meta::access_context::current()) -> ValidationCheck {
-  ValidationContext ctx{
-      .root = info,
-      .current = info,
-      .access = access,
-  };
-  constexpr auto policy = P::rules();
+  const ValidationCheck result = rules::adaptiveInvoke(policy, ctx, sink).status();
+  if (result and sink.movedFrom(checkpoint)) {
+    sink.rollback(checkpoint);
+  }
 
-  return rules::adaptiveInvoke(policy, ctx);
+  return ValidationCheck{result.status(), sink.snapshot(), sink.truncated()};
 }
 
 template <class T, Policy P>
-[[nodiscard]] consteval auto valid(std::meta::access_context access = std::meta::access_context::current())
-    -> bool {
-  return static_cast<bool>(check<T, P>(access));
+[[nodiscard]] consteval auto check(const Access access = Access::current()) -> ValidationCheck {
+  return check<P>(^^T, access);
 }
 
 template <Policy P>
-[[nodiscard]] consteval auto valid(std::meta::info info,
-    std::meta::access_context access = std::meta::access_context::current()) -> bool {
-  return static_cast<bool>(check<P>(info, access));
+[[nodiscard]] consteval auto valid(const Info info, const Access access = Access::current()) -> bool {
+  const ValidationContext ctx{info, access};
+  constexpr auto policy = P::rules();
+
+  return static_cast<bool>(rules::adaptiveInvoke(policy, ctx));
 }
 
 template <class T, Policy P>
-struct ValidationSnapshot final {
-  ValidationCheck snapshot;
+[[nodiscard]] consteval auto valid(const Access access = Access::current()) -> bool {
+  return valid<P>(^^T, access);
+}
+
+template <class T, Policy P>
+class ValidationSnapshot final {
+public:
+  explicit constexpr ValidationSnapshot(ValidationCheck snapshot) noexcept
+      : snapshot_(snapshot) {};
+
+  [[nodiscard]] constexpr auto get() const noexcept -> ValidationCheck {
+    return snapshot_;
+  }
 
   [[nodiscard]] constexpr auto describe() const noexcept -> std::optional<Diagnostic> {
-    return snapshot.describe();
+    return snapshot_.describe();
   }
+
+private:
+  ValidationCheck snapshot_;
 };
 
 template <class T, Policy P>
-[[nodiscard]] consteval auto validationSnapshot(Access access = Access::current()) {
-  return check<T, P>(access);
-}
-
-template <Policy P>
-[[nodiscard]] consteval auto validationSnapshot(Info info, Access access = Access::current()) {
-  return check<info, P>(info, access);
+[[nodiscard]] consteval auto validationSnapshot(const Access access = Access::current())
+    -> ValidationSnapshot<T, P> {
+  return ValidationSnapshot<T, P>{check<T, P>(access)};
 }
 
 template <class T, Policy P>
-[[nodiscard]] auto validate(ValidationSnapshot<T, P> snapshot = validationSnapshot<T, P>(),
-    [[maybe_unused]] std::source_location location = std::source_location::current())
+[[nodiscard]] auto validate(const ValidationSnapshot<T, P> snapshot = validationSnapshot<T, P>(),
+    [[maybe_unused]] const std::source_location location = std::source_location::current())
     -> std::optional<Diagnostic> {
   return snapshot.describe();
 }
 
 // template <Policy P>
 // [[nodiscard]] auto validate(auto snapshot = validationSnapshot<P>(),
-//     std::meta::access_context access = std::meta::access_context::current()) -> std::optional<Diagnostic> {
+//     Access access = Access::current()) -> std::optional<Diagnostic> {
 //   return check<P>(info, access).describe();
 // }
 
