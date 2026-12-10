@@ -1,6 +1,6 @@
 # M1 API baseline
 
-Baseline revision: `e2da473e6dd5637f1f70625738f8378e211a7478` (Miracle v0.6.2), reconstructed from git history after the fact.
+Baseline revision: `e2da473e6dd5637f1f70625738f8378e211a7478` (Miracle v0.6.3), reconstructed from git history after the fact.
 
 Regex-level inventory of exported declarations (declaration headers only; not a compiler-derived ABI), generated from `src/public` at the inspected baseline revision. Class members are not listed.
 

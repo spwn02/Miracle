@@ -6,6 +6,8 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ## Unreleased
 
+## 0.6.3 - 2026-12-11
+
 ### Added
 
 - Validation findings are grouped into a cause tree: composite rules forward their `FindingSink` to children, every failed rule closes into exactly one root (a fallback when it recorded nothing, pass-through for a single finding, an aggregate adopting several), and `ValidationCheck::describe()` materializes the post-order evidence as nested `Diagnostic` causes in one linear pass. Satisfied alternatives, existential candidates and skipped conditional requirements leave no evidence.

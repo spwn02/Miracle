@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 project(
   Miracle
-  VERSION 0.6.2
+  VERSION 0.6.3
   DESCRIPTION "A modern C++29 foundation library."
   LANGUAGES CXX)
 
