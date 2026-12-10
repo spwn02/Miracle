@@ -294,7 +294,7 @@ Call-site Access::current() semantics are mandatory. Never silently use Access::
 Runtime Diagnostic is move-only and cannot be materialized during immediate evaluation. The design uses:
 1. Transient compile-time evaluation (Info, access, typed rules, contexts).
 2. Compile-time normalization to a runtime-safe immutable snapshot (status, code, subject spelling/path, help, findings, stability), containing **no Info**.
-3. Runtime materialization into Miracle::Option<Miracle::Diagnostic>; nested failures use Diagnostic::cause() and shared code/severity/message infrastructure.
+3. Runtime materialization into `Miracle::Option<Miracle::Diagnostic>`; nested failures use `Diagnostic::cause()` and shared code/severity/message infrastructure.
 4. require() uses Miracle.Format-generated compile-time messages, not Diagnostic.
 
 check().describe() must explain the original outcome and never re-run check(). validate() runs a collecting evaluation, not a short-circuited valid() report conversion. Presence of an advisory diagnostic does not mean validation failed. A successful evaluation without reportable advisories returns None; a failed/invalid evaluation should yield a diagnostic, subject to resource errors being reported.
