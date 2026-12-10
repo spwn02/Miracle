@@ -38,14 +38,9 @@ struct Finding final {
       , code(code)
       , ruleName(meta::defineStaticString(ruleName))
       , subjectName(meta::defineStaticString(subjectName))
+      , summary(summary ? meta::defineStaticString(*summary) : std::string_view{})
+      , help(help ? meta::defineStaticString(*help) : std::string_view{})
       , parent(parent) {
-    if (summary) {
-      summary = meta::defineStaticString(*summary);
-    }
-
-    if (help) {
-      help = meta::defineStaticString(*help);
-    }
   }
 };
 
@@ -69,17 +64,13 @@ constexpr auto makeFinding(R rule,
     };
 
     std::optional<std::string_view> summary{};
-    if constexpr (requires {
-                    { rule.summary } -> std::convertible_to<std::string_view>;
-                  }) {
-      summary = meta::defineStaticString(std::string_view{rule.summary});
+    if constexpr (requires { std::string_view{rule.summary}; }) {
+      summary = std::string_view{rule.summary};
     }
 
     std::optional<std::string_view> help{};
-    if constexpr (requires {
-                    { rule.help } -> std::convertible_to<std::string_view>;
-                  }) {
-      help = meta::defineStaticString(std::string_view{rule.help});
+    if constexpr (requires { std::string_view{rule.help}; }) {
+      help = std::string_view{rule.help};
     }
 
     return Finding{
