@@ -132,11 +132,18 @@ public:
     return Diagnostic{Severity::Warning, codeDescriptor(code), location};
   }
 
-  /// Creates a error diagnostic using the code's canonical message.
+  /// Creates an error diagnostic using the code's canonical message.
   template <DiagnosticCode Code>
   [[nodiscard]] static constexpr auto error(Code code,
       std::source_location location = std::source_location::current()) noexcept -> Diagnostic {
     return Diagnostic{Severity::Error, codeDescriptor(code), location};
+  }
+
+  /// Creates a diagnostic using the code descriptor and severity.
+  [[nodiscard]] static constexpr auto fromCode(Severity severity,
+      DiagnosticCodeDescriptor code,
+      std::source_location location = std::source_location::current()) -> Diagnostic {
+    return Diagnostic{severity, code, location};
   }
 
   /// Overrides the canonical code message for this specific occurence.
