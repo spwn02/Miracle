@@ -113,8 +113,12 @@ consteval auto adaptiveInvoke(const R &rule,
     }
   }
 
-  if (sink and (not result and not sink->movedFrom(checkpoint)))
-    sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
+  if (sink) {
+    if (result and sink->movedFrom(checkpoint))
+      sink->rollback(checkpoint);
+    else if (not result and not sink->movedFrom(checkpoint))
+      sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
+  }
 
   return result;
 }

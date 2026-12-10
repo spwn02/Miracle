@@ -34,6 +34,8 @@ template <Policy P>
   const ValidationCheck result = rules::adaptiveInvoke(policy, ctx, sink).status();
   if (result and sink.movedFrom(checkpoint)) {
     sink.rollback(checkpoint);
+  } else if (not result and not sink.movedFrom(checkpoint)) {
+    sink.record(makeFinding(policy, ctx, result.status(), Severity::Error));
   }
 
   return ValidationCheck{result.status(), sink.snapshot(), sink.truncated()};
