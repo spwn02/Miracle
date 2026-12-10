@@ -21,18 +21,18 @@ enum class ValidationStability : u8 {
 };
 
 enum class[[ = diagnostics::prefix("VAL"), = diagnostics::align(3) ]] ValidationCode : u8 {
+  // Values are explicit: they are the published `VALnnn` codes and must not shift when enumerators are added.
   Unknown[[= diagnostics::message("no explanation could be determined")]] = 0,
-
-  RuleUnsatisfied[[= diagnostics::message("rule condition was not satisfied")]],
-  InvalidDomain[[= diagnostics::message("object of an invalid domain was supplied")]],
-  ConstraintFailed[[= diagnostics::message("validation constraint failed")]],
-  RequirementFailed[[= diagnostics::message("validation requirement failed")]],
-  UnsupportedRule[[= diagnostics::message("unsupported rule interface")]],
-  GuardFailure[[= diagnostics::message("guard condition failed")]],
-  MissingAlternative[[= diagnostics::message("no alternative condition provided")]],
-  CycleDetected[[= diagnostics::message("circular dependency cycle detected")]],
-  BudgetExceeded[[= diagnostics::message("diagnostics budget was exceeded")]],
-  UncaughtException[[= diagnostics::message("rule threw an exception that was not caught")]]
+  RuleUnsatisfied[[= diagnostics::message("rule condition was not satisfied")]] = 1,
+  InvalidDomain[[= diagnostics::message("object of an invalid domain was supplied")]] = 2,
+  ConstraintFailed[[= diagnostics::message("validation constraint failed")]] = 3,
+  RequirementFailed[[= diagnostics::message("validation requirement failed")]] = 4,
+  UnsupportedRule[[= diagnostics::message("unsupported rule interface")]] = 5,
+  GuardFailure[[= diagnostics::message("guard condition failed")]] = 6,
+  MissingAlternative[[= diagnostics::message("no alternative condition provided")]] = 7,
+  CycleDetected[[= diagnostics::message("circular dependency cycle detected")]] = 8,
+  BudgetExceeded[[= diagnostics::message("diagnostics budget was exceeded")]] = 9,
+  UncaughtException[[= diagnostics::message("rule threw an exception that was not caught")]] = 10,
 };
 
 [[nodiscard]] constexpr auto statusToCode(ValidationStatus status) noexcept -> ValidationCode {
