@@ -48,15 +48,35 @@ public:
 
   [[nodiscard]] auto describe(std::source_location location = std::source_location::current()) const
       -> std::optional<Diagnostic> {
-    if (findings_.size() > 0) {
-      Diagnostic diagnostic = generateDiagnostics(findings_.front(), location);
+    if (findings_.empty())
+      return std::nullopt;
 
-      for (const Finding &finding : findings_ | std::views::drop(1)) {
-        diagnostic = std::move(diagnostic).cause(generateDiagnostics(finding, location));
-      }
-      return diagnostic;
+    struct Built {
+      usize parent{};
+      Diagnostic diagnostic;
+    };
+
+    std::vector<Built> stack;
+    stack.reserve(findings_.size());
+
+    for (usize index = 0; index < findings_.size(); ++index) {
+      Diagnostic node = materialize(findings_[index], location);
+
+      // Direct children of `index` are exactly the top entries whose parent is `index`.
+      auto first = stack.end();
+
+      while (first != stack.begin() and std::prev(first)->parent == index)
+        --first;
+
+      for (Built &child : std::ranges::subrange{first, stack.end()})
+        node = std::move(node).cause(std::move(child.diagnostic)); // keeps recording order
+
+      stack.erase(first, stack.end());
+
+      stack.push_back({.parent = findings_[index].parent, .diagnostic = std::move(node)});
     }
-    return std::nullopt;
+    // the adoption rule leaves exactly one root.
+    return std::move(stack.back().diagnostic);
   }
 
 private:
@@ -64,8 +84,7 @@ private:
   std::span<const Finding> findings_;
   bool truncated_{};
 
-  [[nodiscard]] static auto generateDiagnostics(const Finding &finding, std::source_location location)
-      -> Diagnostic {
+  [[nodiscard]] static auto materialize(const Finding &finding, std::source_location location) -> Diagnostic {
     Diagnostic diagnostic = Diagnostic::fromCode(finding.severity, finding.code, location);
 
     diagnostic = std::move(diagnostic).note(std::format("rule: {}", finding.ruleName));
