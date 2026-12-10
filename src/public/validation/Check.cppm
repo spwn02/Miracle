@@ -30,7 +30,12 @@ public:
 
   [[nodiscard]] constexpr auto stability() const noexcept -> ValidationStability;
 
-  /// Collected findings in snapshot order (errors first).
+  /// Whether some evidence was dropped (e.g. a failed allocation); the status is unaffected.
+  [[nodiscard]] constexpr auto truncated() const noexcept -> bool {
+    return truncated_;
+  }
+
+  /// Collected findings in post-order: children before their parent, the single root last.
   [[nodiscard]] constexpr auto findings() const noexcept -> std::span<const Finding> {
     return findings_;
   }
@@ -75,8 +80,11 @@ public:
 
       stack.push_back({.parent = findings_[index].parent, .diagnostic = std::move(node)});
     }
-    // the adoption rule leaves exactly one root.
-    return std::move(stack.back().diagnostic);
+    // The adoption rule leaves exactly one root.
+    Diagnostic root = std::move(stack.back().diagnostic);
+    if (truncated_)
+      root = std::move(root).note("some findings were omitted; the report is incomplete");
+    return root;
   }
 
 private:
