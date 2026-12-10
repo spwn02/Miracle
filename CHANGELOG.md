@@ -6,6 +6,15 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ## Unreleased
 
+### Added
+
+- Validation findings are grouped into a cause tree: composite rules forward their `FindingSink` to children, every failed rule closes into exactly one root (a fallback when it recorded nothing, pass-through for a single finding, an aggregate adopting several), and `ValidationCheck::describe()` materializes the post-order evidence as nested `Diagnostic` causes in one linear pass. Satisfied alternatives, existential candidates and skipped conditional requirements leave no evidence.
+- A failed `rules::guard` prerequisite is reported as `GuardFailure` with the prerequisite's evidence as its cause.
+
+### Fixed
+
+- `ValidationCheck` no longer reports truncation after ordinary rollbacks; only a failed allocation marks the evidence as truncated.
+
 ## 0.6.2 - 2026-12-10
 
 ### Changed
