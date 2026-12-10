@@ -30,10 +30,10 @@ concept Rule = requires(const R &rule, const ValidationContext &ctx, FindingSink
   rules::normalize(rule.check(ctx, std::nullopt));
 } or requires(const R &rule, const ValidationContext &ctx) {
   rules::normalize(rule.check(ctx));
-} or requires(const R &rule, const std::meta::info info, FindingSink &sink) {
+} or requires(const R &rule, const Info info, FindingSink &sink) {
   rules::normalize(rule.check(info, sink));
   rules::normalize(rule.check(info, std::nullopt));
-} or requires(const R &rule, const std::meta::info info) { rules::normalize(rule.check(info)); };
+} or requires(const R &rule, const meta::Info info) { rules::normalize(rule.check(info)); };
 
 template <class P>
 concept Policy = requires { P::rules(); } and Rule<decltype(P::rules())>;
@@ -41,7 +41,7 @@ concept Policy = requires { P::rules(); } and Rule<decltype(P::rules())>;
 template <class F>
 concept Invocable = requires(F &&predicate, const ValidationContext &ctx) {
   rules::normalize(predicate(ctx));
-} or requires(F &&predicate, const std::meta::info info) { rules::normalize(predicate(info)); };
+} or requires(F &&predicate, const meta::Info info) { rules::normalize(predicate(info)); };
 
 template <Invocable F>
 struct ValidationPredicate final {
@@ -59,7 +59,7 @@ struct ValidationPredicate final {
 template <class P>
 concept Callable = (requires(const P &predicate, const ValidationContext &ctx) {
   rules::normalize(predicate.callable(ctx));
-} or requires(const P &predicate, const std::meta::info info) {
+} or requires(const P &predicate, const meta::Info info) {
   rules::normalize(predicate.callable(info));
 }) and not std::is_reference_v<P>;
 
@@ -85,7 +85,7 @@ consteval auto adaptiveInvoke(const R &rule,
                         requires { rule.check(ctx, sink); } or requires { rule.check(ctx); }),
           format::message(Severity::Error, ValidationCode::ConstraintFailed)
               .context("Validation adaptive invocation")
-              .field("rule", std::meta::display_string_of(^^R))
+              .field("rule", meta::displayStringOf(^^R))
               .note("`rule.check(ctx)` returns non normalizable type")
               .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
 
@@ -101,10 +101,10 @@ consteval auto adaptiveInvoke(const R &rule,
             format::message(Severity::Error, ValidationCode::UnsupportedRule)
                 .context("Validation adaptive invocation")
                 .field("rule", meta::displayStringOf(^^R))
-                .help("Rule must must accept either `ValidationContext` or `std::meta::info`"));
+                .help("Rule must must accept either `ValidationContext` or `meta::info`"));
       }
     }
-  } catch (const std::meta::exception &exception) {
+  } catch (const meta::exception &exception) {
     if (sink) {
       Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error);
       finding.help = {meta::defineStaticString(std::string_view{exception.what()})};

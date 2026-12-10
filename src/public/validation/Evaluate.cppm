@@ -103,7 +103,7 @@ consteval auto require(Info info, Access access = Access::current()) -> void {
                                           .field("subject", meta::displayStringOf(info))
                                           .view()
                                     : result.message();
-  throw std::meta::exception{text, info};
+  throw meta::exception{text, info};
 }
 
 template <class T, Policy P>
