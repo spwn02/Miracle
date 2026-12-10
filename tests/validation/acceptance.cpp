@@ -354,6 +354,12 @@ consteval auto caughtRequirement() -> bool {
 }
 static_assert(caughtRequirement());
 
+// Successful enforcement is silent through both overloads.
+consteval {
+  require<User, SingleRule<Pass>>();
+  require<SingleRule<Pass>>(^^User);
+}
+
 struct NamedId final {
   static consteval auto check(Info subject) -> bool {
     return meta::identifierOf(subject) == "id";
@@ -530,6 +536,93 @@ concept AcceptedForDouble =
     requires(Snapshot snapshot) { meta::validate<double, SingleRule<Pass>>(snapshot); };
 
 static_assert(not AcceptedForDouble<meta::ValidationSnapshot<int, SingleRule<Pass>>>);
+
+// Post-order evidence invariants: every parent index points forward, and the single root is last.
+consteval auto validEvidenceTree(std::span<const Finding> findings) -> bool {
+  constexpr usize unadopted = std::numeric_limits<usize>::max();
+  if (findings.empty())
+    return true;
+
+  usize roots{};
+  for (usize index = 0; index < findings.size(); ++index) {
+    const usize parent = findings[index].parent;
+    if (parent == unadopted)
+      ++roots;
+    else if (parent <= index or parent >= findings.size())
+      return false;
+  }
+  return roots == 1 and findings.back().parent == unadopted;
+}
+
+struct NestedAlternatives final {
+  static consteval auto rules() {
+    return rules::any(rules::any(CustomFailure{}, ExplainedFailure{}), Fail{});
+  }
+};
+
+static_assert(validEvidenceTree(check<User, SingleRule<Fail>>().findings()));
+static_assert(validEvidenceTree(check<User, SingleRule<ReflectionFailure>>().findings()));
+static_assert(validEvidenceTree(check<User, FailedConjunction>().findings()));
+static_assert(validEvidenceTree(check<User, FailedAlternative>().findings()));
+static_assert(validEvidenceTree(check<User, FailedNegation>().findings()));
+static_assert(validEvidenceTree(check<User, GuardShortCircuit>().findings()));
+static_assert(validEvidenceTree(check<User, NestedAlternatives>().findings()));
+
+// A reflection exception is one unadopted leaf carrying the exception text, not a self-parented orphan.
+[[= Switch::test]] auto reflectionExceptionEvidence() {
+  constexpr auto result = check<User, SingleRule<ReflectionFailure>>();
+
+  static_assert(result.status() == InvalidDomain);
+  static_assert(result.findings().size() == 1);
+
+  auto report = result.describe();
+
+  Switch::require(report);
+  Switch::check(Switch::eq(report->code().numeric, codeDescriptor(ValidationCode::UncaughtException).numeric));
+  Switch::require(not report->helpMessages().empty());
+  Switch::check(Switch::eq(std::string_view{report->helpMessages().front()}, "test reflection failure"sv));
+}
+
+// Three leaves and two aggregates, reconstructed as nested causes in evaluation order.
+[[= Switch::test]] auto nestedEvidence() {
+  constexpr auto result = check<User, NestedAlternatives>();
+
+  static_assert(result.status() == Unsatisfied);
+  static_assert(result.findings().size() == 5);
+
+  auto report = result.describe();
+
+  Switch::require(report);
+  Switch::require(Switch::eq(report->causes().size(), usize{2}));
+
+  const auto &inner = report->causes().front();
+
+  Switch::require(Switch::eq(inner.causes().size(), usize{2}));
+  Switch::check(Switch::eq(inner.causes()[0].code().prefix, "TST"sv));
+  Switch::check(Switch::eq(inner.causes()[1].code().prefix, "VAL"sv));
+}
+
+// A rule that explained its own failure never has its fallback built: `explain()` would throw if it ran.
+struct SelfExplained final {
+  static consteval auto check(const ValidationContext &ctx, std::optional<FindingSink &> sink = std::nullopt)
+      -> bool {
+    if (sink)
+      sink->record(Finding{Severity::Error,
+          codeDescriptor(TestCode::CustomFailure),
+          "SelfExplained",
+          meta::displayStringOf(ctx.current())});
+    return false;
+  }
+
+  static consteval auto explain([[maybe_unused]] const ValidationContext &ctx, [[maybe_unused]] ValidationCode code)
+      -> Finding {
+    throw 1;
+  }
+};
+
+static_assert(check<User, SingleRule<SelfExplained>>().status() == Unsatisfied);
+static_assert(check<User, SingleRule<SelfExplained>>().findings().size() == 1);
+static_assert(not check<User, SingleRule<Pass>>().truncated());
 
 // A failed prerequisite is reported as `GuardFailure` with the prerequisite's evidence as its cause.
 [[= Switch::test]] auto guardEvidence() {
