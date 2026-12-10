@@ -83,12 +83,6 @@ template <class T, Policy P>
   return snapshot.get().describe(location);
 }
 
-// template <Policy P>
-// [[nodiscard]] auto validate(auto snapshot = validationSnapshot<P>(),
-//     Access access = Access::current()) -> std::optional<Diagnostic> {
-//   return check<P>(info, access).describe();
-// }
-
 /// Aborts constant evaluation when `info` violates `P`. The uncaught `std::meta::exception` carries the
 /// findings rendered through `format::Message`, which the compiler prints with its own location.
 template <Policy P>
