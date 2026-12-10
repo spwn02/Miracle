@@ -105,10 +105,7 @@ public:
 
   constexpr auto record(Finding finding) noexcept -> bool {
     try {
-      if (finding.severity == Severity::Error)
-        errors_.push_back(finding);
-      else
-        findings_.push_back(finding);
+      errors_.push_back(finding);
     } catch (const std::exception &) {
       return false;
     }
@@ -139,12 +136,11 @@ public:
 
   /// Peristent backing representation.
   [[nodiscard]] consteval auto snapshot() const -> std::span<const Finding> {
-    return std::define_static_array(std::views::concat(errors_, findings_));
+    return std::define_static_array(errors_);
   }
 
 private:
   std::vector<Finding> errors_;
-  std::vector<Finding> findings_;
   bool truncated_{};
 };
 
