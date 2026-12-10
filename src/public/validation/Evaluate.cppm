@@ -89,18 +89,26 @@ template <class T, Policy P>
 //   return check<P>(info, access).describe();
 // }
 
-// template <class T, Policy P>
-// consteval auto require(Access access = Access::current()) -> void {
-//   const ValidationCheck result = check<T, P>(access);
-//   if (not result)
-//     throw std::meta::exception{displayError<P>(^^T, result.describe()), ^^T};
-// }
-//
-// template <Policy P>
-// consteval auto require(Info info, Access access = Access::current()) -> void {
-//   const ValidationCheck result = check<P>(info, access);
-//   if (not result)
-//     throw std::meta::exception{displayError<P>(info, result.describe()), info};
-// }
+/// Aborts constant evaluation when `info` violates `P`. The uncaught `std::meta::exception` carries the
+/// findings rendered through `format::Message`, which the compiler prints with its own location.
+template <Policy P>
+consteval auto require(Info info, Access access = Access::current()) -> void {
+  const ValidationCheck result = check<P>(info, access);
+  if (result)
+    return;
+
+  const std::string_view text = result.findings().empty()
+                                    ? format::message(Severity::Error, ValidationCode::RequirementFailed)
+                                          .field("policy", meta::displayStringOf(^^P))
+                                          .field("subject", meta::displayStringOf(info))
+                                          .view()
+                                    : result.message();
+  throw std::meta::exception{text, info};
+}
+
+template <class T, Policy P>
+consteval auto require(Access access = Access::current()) -> void {
+  require<P>(^^T, access);
+}
 
 } // namespace Miracle::meta

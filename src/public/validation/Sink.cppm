@@ -44,6 +44,19 @@ struct Finding final {
   }
 };
 
+/// Compile-time materialization of one finding: heading with the rule's summary (or the code's canonical
+/// message), `rule`/`subject` fields and optional help.
+[[nodiscard]] consteval auto toMessage(const Finding &finding) -> format::Message {
+  const std::string_view summary = finding.summary.empty() ? finding.code.canonicalMessage : finding.summary;
+  const format::Message message =
+      format::Message{finding.severity,
+          finding.code.codeView(),
+          format::Fragment{summary, format::Style{.bold = true}}}
+          .field("rule", finding.ruleName)
+          .field("subject", finding.subjectName);
+  return finding.help.empty() ? message : message.help(finding.help);
+}
+
 template <class R, DiagnosticCode Code>
 constexpr auto makeFinding(R rule,
     const ValidationContext &ctx,
@@ -162,7 +175,23 @@ public:
 
   [[nodiscard]] constexpr auto stability() const noexcept -> ValidationStability;
 
-  [[nodiscard]] auto describe(std::source_location location = std::source_location::current()) const
+  /// Collected findings in snapshot order (errors first).
+  [[nodiscard]] constexpr auto findings() const noexcept -> std::span<const Finding> {
+    return findings_;
+  }
+
+  /// Plain-text rendering of every finding, one message after another; empty when nothing was collected.
+  [[nodiscard]] consteval auto message() const -> std::string_view {
+    std::string text;
+    for (const Finding &finding : findings_) {
+      if (not text.empty())
+        text.push_back('\n');
+      text.append(toMessage(finding).view());
+    }
+    return meta::defineStaticString(text);
+  }
+
+  [[nodiscard]] constexpr auto describe(std::source_location location = std::source_location::current()) const
       -> std::optional<Diagnostic> {
     if (findings_.size() > 0) {
       Diagnostic diagnostic = generateDiagnostics(findings_.front(), location);

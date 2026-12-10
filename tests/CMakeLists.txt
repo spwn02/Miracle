@@ -452,3 +452,6 @@ miracle_add_compile_fail_test(
   compile-fail/meta-query-persistence-move-only.cpp
   "Query persistence barrier requires a copy-constructible owning logical value"
 )
+miracle_add_compile_fail_test(
+  ValidationRequireFailed compile-fail/validation-require-failed.cpp
+  "error[VAL001]: subject must declare a `name` member")
