@@ -50,7 +50,7 @@ struct ValidationPredicate final {
     if constexpr (requires { predicate(ctx); }) {
       return std::invoke(predicate, ctx);
     } else {
-      return std::invoke(predicate, ctx.current);
+      return std::invoke(predicate, ctx.current());
     }
   }
 };
@@ -89,10 +89,10 @@ consteval auto adaptiveInvoke(const R &rule,
               .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
 
       // Fall back to the raw reflection
-      if constexpr (requires { normalize(rule.check(ctx.current, sink)); }) {
-        result = normalize(rule.check(ctx.current, sink));
-      } else if constexpr (requires { normalize(rule.check(ctx.current)); }) {
-        result = normalize(rule.check(ctx.current));
+      if constexpr (requires { normalize(rule.check(ctx.current(), sink)); }) {
+        result = normalize(rule.check(ctx.current(), sink));
+      } else if constexpr (requires { normalize(rule.check(ctx.current())); }) {
+        result = normalize(rule.check(ctx.current()));
       }
 
       else {
@@ -106,8 +106,7 @@ consteval auto adaptiveInvoke(const R &rule,
   } catch (const std::meta::exception &exception) {
     if (sink) {
       Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error);
-      const std::string_view message = {exception.what()};
-      finding.help = {meta::defineStaticString(message), message.size()};
+      finding.help = {meta::defineStaticString(std::string_view{exception.what()})};
       finding.parent = checkpoint;
       sink->record(finding);
     }
@@ -228,12 +227,7 @@ struct Each {
       return ValidationStatus::InvalidDomain;
 
     for (const Info mem : *selection.entities) {
-      ValidationCheck status = adaptiveInvoke(requirement,
-          {
-              .root = ctx.root,
-              .current = mem,
-              .access = ctx.access,
-          });
+      ValidationCheck status = adaptiveInvoke(requirement, ctx.with(mem));
 
       if (not status)
         return status;
@@ -256,12 +250,7 @@ struct Exists {
     ValidationStatus result{ValidationStatus::Unsatisfied};
 
     for (const Info mem : *selection.entities) {
-      const ValidationCheck status = adaptiveInvoke(requirement,
-          {
-              .root = ctx.root,
-              .current = mem,
-              .access = ctx.access,
-          });
+      const ValidationCheck status = adaptiveInvoke(requirement, ctx.with(mem));
 
       match (status.status()) {
         using enum ValidationStatus;
@@ -284,7 +273,7 @@ struct PredicateRule {
     if constexpr (requires { callable.callable(ctx); }) {
       return normalize(callable.callable(ctx));
     } else {
-      return normalize(callable.callable(ctx.current));
+      return normalize(callable.callable(ctx.current()));
     }
   }
 };

@@ -4,6 +4,7 @@ import std;
 
 import Miracle.Numeric;
 import Miracle.Diagnostics;
+import Miracle.Meta;
 
 export namespace Miracle::meta {
 
@@ -43,13 +44,44 @@ enum class[[ = diagnostics::prefix("VAL"), = diagnostics::align(3) ]] Validation
   };
 }
 
-struct ValidationContext final {
+class ValidationContext final {
+public:
+  explicit consteval ValidationContext(Info subject, Access access = Access::current()) noexcept
+      : root_(subject)
+      , current_(subject)
+      , access_(access) {
+  }
+
+  explicit consteval ValidationContext(Info root, Info current, Access access = Access::current()) noexcept
+      : root_(root)
+      , current_(current)
+      , access_(access) {
+  }
+
+  [[nodiscard]] consteval auto root() const noexcept -> Info {
+    return root_;
+  }
+
+  [[nodiscard]] consteval auto current() const noexcept -> Info {
+    return current_;
+  }
+
+  [[nodiscard]] consteval auto access() const noexcept -> Access {
+    return access_;
+  }
+
+  [[nodiscard]] consteval auto with(Info subject, std::optional<Access> access = std::nullopt) const noexcept
+      -> ValidationContext {
+    return ValidationContext{root_, subject, access.value_or(access_)};
+  }
+
+private:
   /// The original entity the caller requested to validate.
-  std::meta::info root;
+  Info root_;
   /// The entity currently being examined by the rule.
-  std::meta::info current;
+  Info current_;
   /// The reflection access context under which the rule evaluates.
-  std::meta::access_context access;
+  Access access_;
 };
 
 } // namespace Miracle::meta

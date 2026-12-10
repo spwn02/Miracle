@@ -1,7 +1,5 @@
 export module Miracle.Validation:Selection;
 
-import Miracle.Meta;
-
 import :Types;
 
 export namespace Miracle::meta {
@@ -25,7 +23,7 @@ export namespace Miracle::meta::rules {
 
 struct FieldsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {fields(ctx.current, ctx.access)};
+    return {fields(ctx.current(), ctx.access())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -33,7 +31,7 @@ struct FieldsSelector final {
 
 struct MembersSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {members(ctx.current, ctx.access)};
+    return {members(ctx.current(), ctx.access())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -41,7 +39,7 @@ struct MembersSelector final {
 
 struct FunctionsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {functions(ctx.current, ctx.access)};
+    return {functions(ctx.current(), ctx.access())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -49,7 +47,7 @@ struct FunctionsSelector final {
 
 struct BasesSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {bases(ctx.current, ctx.access)};
+    return {bases(ctx.current(), ctx.access())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -57,7 +55,7 @@ struct BasesSelector final {
 
 struct EnumeratorsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {enumerators(ctx.current)};
+    return {enumerators(ctx.current())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -65,7 +63,7 @@ struct EnumeratorsSelector final {
 
 struct ParametersSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {parameters(ctx.current)};
+    return {parameters(ctx.current())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -73,7 +71,7 @@ struct ParametersSelector final {
 
 struct TemplateArgumentsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {templateArguments(ctx.current)};
+    return {templateArguments(ctx.current())};
   } catch (const std::meta::exception &) {
     return {};
   }
@@ -81,7 +79,7 @@ struct TemplateArgumentsSelector final {
 
 struct AnnotationsSelector final {
   [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
-    return {annotations(ctx.current)};
+    return {annotations(ctx.current())};
   } catch (const std::meta::exception &) {
     return {};
   }
