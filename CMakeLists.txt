@@ -199,25 +199,31 @@ target_sources(
          "${miracle_generated_dir}"
          FILES
          src/public/Miracle.cppm
+
          src/public/numeric/Numeric.cppm
          src/public/static_string/StaticString.cppm
+
          "${miracle_generated_dir}/build/Build.cppm"
          "${miracle_generated_dir}/build/Capabilities.cppm"
          "${miracle_generated_dir}/build/FeatureConfiguration.cppm"
+
          src/public/range/Range.cppm
          src/public/types/Types.cppm
+
          src/public/feature/Types.cppm
          src/public/feature/Descriptor.cppm
          src/public/feature/Set.cppm
          src/public/feature/Catalog.cppm
          src/public/feature/Requirement.cppm
          src/public/feature/Feature.cppm
+
          src/public/iter/Iter.cppm
          src/public/iter/Detail.cppm
          src/public/iter/SourceViews.cppm
          src/public/iter/Views.cppm
          src/public/iter/Core.cppm
          src/public/iter/SourceFactories.cppm
+
          src/public/diagnostics/Diagnostics.cppm
          src/public/error/Error.cppm
          src/public/panic/Panic.cppm
@@ -225,6 +231,7 @@ target_sources(
          src/public/memory/Memory.cppm
          src/public/profiling/Profiling.cppm
          src/public/concepts/Concepts.cppm
+
          src/public/format/Format.cppm
          src/public/format/Code.cppm
          src/public/format/Domain.cppm
@@ -235,7 +242,9 @@ target_sources(
          src/public/format/Render.cppm
          src/public/format/Style.cppm
          src/public/format/Types.cppm
+
          src/public/color/Color.cppm
+
          src/public/meta/Meta.cppm
          src/public/meta/Types.cppm
          src/public/meta/Storage.cppm
@@ -258,8 +267,10 @@ target_sources(
          src/public/meta/QueryState.cppm
          src/public/meta/QueryEval.cppm
          src/public/meta/Query.cppm
+
          src/public/bitflags/Bitflags.cppm
          src/public/debug/Debug.cppm
+
          src/public/validation/Validation.cppm
          src/public/validation/Check.cppm
          src/public/validation/Evaluate.cppm
@@ -267,8 +278,10 @@ target_sources(
          src/public/validation/Selection.cppm
          src/public/validation/Sink.cppm
          src/public/validation/Types.cppm
+
          src/public/macros/Macros.cppm
          src/public/static_tuple/StaticTuple.cppm
+
          ${MIRACLE_BUILD_FEATURE_SOURCES}
   PRIVATE src/private/Diagnostics.cpp src/private/Error.cpp
           src/private/Panic.cpp src/private/Fs.cpp src/private/Profiling.cpp
