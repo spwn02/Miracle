@@ -4,6 +4,7 @@ import Miracle.Macros;
 
 import :Selection;
 import :Sink;
+import :Check;
 
 export namespace Miracle::meta {
 

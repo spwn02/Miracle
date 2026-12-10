@@ -261,6 +261,7 @@ target_sources(
          src/public/bitflags/Bitflags.cppm
          src/public/debug/Debug.cppm
          src/public/validation/Validation.cppm
+         src/public/validation/Check.cppm
          src/public/validation/Evaluate.cppm
          src/public/validation/Rule.cppm
          src/public/validation/Selection.cppm
