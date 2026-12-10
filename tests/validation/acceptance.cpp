@@ -531,8 +531,41 @@ concept AcceptedForDouble =
 
 static_assert(not AcceptedForDouble<meta::ValidationSnapshot<int, SingleRule<Pass>>>);
 
-} // namespace validationAcceptance
 
 consteval {
   Switch::discover<^^validationAcceptance>();
 }
+
+// `mandate` passes silently; a passing check never renders the failure message.
+consteval {
+  mandate<User, SingleRule<Pass>>();
+  mandate<^^User, SingleRule<Pass>>();
+}
+
+// `mandate` defaults to public access; `Access::current()` opts into the caller's access.
+class Guarded final {
+  int hidden{};
+
+public:
+  int shown{};
+
+  friend consteval auto guardedMandate() -> void;
+};
+
+struct TwoFields final {
+  static consteval auto check(const ValidationContext &ctx) -> bool {
+    return std::meta::nonstatic_data_members_of(ctx.current(), ctx.access()).size() == 2;
+  }
+};
+
+static_assert(not valid<SingleRule<TwoFields>>(^^Guarded, Access::unprivileged()));
+
+consteval auto guardedMandate() -> void {
+  mandate<Guarded, SingleRule<TwoFields>, Access::current()>();
+}
+
+consteval {
+  guardedMandate();
+}
+
+} // namespace validationAcceptance

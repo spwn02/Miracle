@@ -35,7 +35,7 @@ template <Policy P>
   if (result and sink.movedFrom(checkpoint)) {
     sink.rollback(checkpoint);
   } else if (not result and not sink.movedFrom(checkpoint)) {
-    sink.record(makeFinding(policy, ctx, result.status(), Severity::Error));
+    sink.record(makeFinding(policy, ctx, statusToCode(result.status()), Severity::Error));
   }
 
   return ValidationCheck{result.status(), sink.snapshot(), sink.truncated()};
@@ -140,6 +140,34 @@ consteval auto require(Info info, Access access = Access::current()) -> void {
 template <class T, Policy P>
 consteval auto require(Access access = Access::current()) -> void {
   require<P>(^^T, access);
+}
+
+/// Makes the program ill-formed through `static_assert` when `info` violates `P`; unlike `require`, the
+/// failure cannot be caught. The access context is a template argument, so it cannot capture the caller's
+/// context by default: it defaults to public members only (`Access::unprivileged()`). Pass
+/// `Access::current()` explicitly to validate with the caller's access.
+template <Info info, Policy P, Access access = Access::unprivileged()>
+consteval auto mandate() -> void {
+  constexpr ValidationCheck result = check<P>(info, access);
+  // This compiler evaluates the message even when the condition holds, so a passing check renders nothing.
+  constexpr std::string_view message = do {
+    if constexpr (result)
+      do_return std::string_view{};
+
+    if constexpr (not result.findings().empty())
+      do_return result.message();
+
+    do_return format::message(Severity::Error, ValidationCode::RequirementFailed)
+        .field("policy", meta::displayStringOf(^^P))
+        .field("subject", meta::displayStringOf(info))
+        .view();
+  };
+  static_assert(static_cast<bool>(result), message);
+}
+
+template <class T, Policy P, Access access = Access::unprivileged()>
+consteval auto mandate() -> void {
+  mandate<^^T, P, access>();
 }
 
 } // namespace Miracle::meta

@@ -463,3 +463,6 @@ miracle_add_compile_fail_test(
 miracle_add_compile_fail_test(
   ValidationUnexpectedException compile-fail/validation-unexpected-exception.cpp
   "exception thrown here was not caught within the constant expression")
+miracle_add_compile_fail_test(
+  ValidationMandateFailed compile-fail/validation-mandate-failed.cpp
+  "static assertion failed due to requirement 'static_cast<bool>(result)': error[VAL001]: subject must declare a `name` member")
