@@ -154,6 +154,74 @@ private:
     put(String(depth * 2, ' '));
   }
 
+  /// Switch-style gutter: everything below the heading aligns on the column of the snippet line numbers.
+  struct Gutter final {
+    usize depth{};
+    usize width{1};
+  };
+
+  [[nodiscard]] static auto decimalWidth(u64 value) -> usize {
+    return std::to_string(value).size();
+  }
+
+  /// Line number shown for the selected line: the span location's line plus the newlines skipped before it.
+  [[nodiscard]] static auto snippetLine(const DiagnosticSpan &span, usize lineStart) -> u64 {
+    const StringView prefix = span.source().substr(0, lineStart);
+    return span.location().line() + static_cast<u64>(std::ranges::count(prefix, '\n'));
+  }
+
+  [[nodiscard]] auto gutterOf(const Diagnostic &diagnostic, usize depth) const -> Gutter {
+    Gutter gutter{.depth = depth};
+    if (options_.source != SourceMode::Snippet) {
+      return gutter;
+    }
+    for (const DiagnosticSpan &span : diagnostic.spans()) {
+      if (not span.source().empty()) {
+        const usize begin = span.selection() ? std::min(span.selection()->begin, span.source().size()) : 0;
+        gutter.width = std::max(gutter.width, decimalWidth(snippetLine(span, begin)));
+      }
+    }
+    return gutter;
+  }
+
+  /// `<pad> --> `
+  auto putArrow(const Gutter &gutter) -> void {
+    indent(gutter.depth);
+    put(String(gutter.width - 1, ' '));
+    put(" --> ", sourceStyle);
+  }
+
+  /// `<pad> | `
+  auto putMarker(const Gutter &gutter) -> void {
+    indent(gutter.depth);
+    put(String(gutter.width + 1, ' '));
+    put("| ", sourceStyle);
+  }
+
+  /// `<pad> |` on its own line.
+  auto putGuide(const Gutter &gutter) -> void {
+    indent(gutter.depth);
+    put(String(gutter.width + 1, ' '));
+    put("|", sourceStyle);
+    put("\n");
+  }
+
+  /// `<number> | `
+  auto putNumbered(const Gutter &gutter, u64 number) -> void {
+    indent(gutter.depth);
+    const String digits = std::to_string(number);
+    put(String(gutter.width - std::min(gutter.width, digits.size()), ' '));
+    put(digits, sourceStyle);
+    put(" | ", sourceStyle);
+  }
+
+  /// `<pad> = <label>`; the `=` shares the label's style.
+  auto putDetail(const Gutter &gutter, const StringView label, const Style &style) -> void {
+    indent(gutter.depth);
+    put(String(gutter.width + 1, ' '));
+    put(String{"= "} + String{label}, style);
+  }
+
   auto renderHeader(const Diagnostic &diagnostic, usize depth) -> void {
     indent(depth);
     // The shared grammar writes `severity[code]: summary` and escapes the summary. It is a heading, so it runs on
@@ -168,26 +236,22 @@ private:
     _ = format::finish(sink_, heading);
   }
 
-  auto renderLocation(std::source_location location, usize depth) -> void {
+  /// Returns whether a line was written.
+  auto renderLocation(std::source_location location, const Gutter &gutter) -> bool {
     if (options_.source == SourceMode::None) {
-      return;
+      return false;
     }
-    indent(depth);
-    put("--> ", sourceStyle);
+    putArrow(gutter);
     putText(displayPath(location));
     put(":");
     putNumber(location.line());
     put(":");
     putNumber(location.column());
     put("\n");
+    return true;
   }
 
-  auto renderGutter(usize depth) -> void {
-    indent(depth);
-    put(" | ", sourceStyle);
-  }
-
-  auto renderSnippet(const DiagnosticSpan &span, Severity severity, usize depth) -> void {
+  auto renderSnippet(const DiagnosticSpan &span, Severity severity, const Gutter &gutter) -> void {
     const StringView source = span.source();
     if (source.empty()) {
       return;
@@ -214,7 +278,8 @@ private:
     const usize lineEnd = lineEndFound == StringView::npos ? source.size() : lineEndFound;
     const StringView line = source.substr(lineStart, lineEnd - lineStart);
 
-    renderGutter(depth);
+    putGuide(gutter);
+    putNumbered(gutter, snippetLine(span, lineStart));
     putText(line);
     put("\n");
 
@@ -222,7 +287,7 @@ private:
     if (span.selection()) {
       const usize markerBegin = std::min(begin, lineEnd) - lineStart;
       const usize markerEnd = std::min(std::max(end, begin + 1UZ), lineEnd) - lineStart;
-      renderGutter(depth);
+      putMarker(gutter);
       put(String(escapedWidth(line.substr(0, markerBegin)), ' '));
       const usize markerLength =
           std::max(1UZ, markerEnd > markerBegin ? escapedWidth(line.substr(markerBegin, markerEnd - markerBegin)) : 1);
@@ -233,60 +298,68 @@ private:
       }
       put("\n");
     } else if (not span.labelText().empty()) {
-      renderGutter(depth);
+      putMarker(gutter);
       putText(span.labelText(), marker);
       put("\n");
     }
   }
 
-  auto renderSpans(const Diagnostic &diagnostic, usize depth) -> void {
+  /// Returns whether any line was written.
+  auto renderSpans(const Diagnostic &diagnostic, const Gutter &gutter) -> bool {
+    bool written{};
     for (const DiagnosticSpan &span : diagnostic.spans()) {
-      renderLocation(span.location(), depth);
+      written = renderLocation(span.location(), gutter) or written;
       if (options_.source == SourceMode::Snippet) {
-        renderSnippet(span, diagnostic.severity(), depth);
+        renderSnippet(span, diagnostic.severity(), gutter);
       }
     }
+    return written;
   }
 
-  auto renderLabelled(const StringView label, const Style &style, const String &text, usize depth) -> void {
-    indent(depth);
-    put(label, style);
+  auto renderLabelled(const StringView label, const Style &style, const String &text, const Gutter &gutter)
+      -> void {
+    putDetail(gutter, label, style);
     put(" ");
     putText(text);
     put("\n");
   }
 
-  auto renderNotes(const Diagnostic &diagnostic, usize depth) -> void {
+  [[nodiscard]] auto hasDetails(const Diagnostic &diagnostic) const -> bool {
+    return not diagnostic.notes().empty() or not diagnostic.helpMessages().empty() or
+           (options_.detail != DetailMode::Compact and diagnostic.stacktrace()) or
+           options_.detail == DetailMode::Full;
+  }
+
+  auto renderNotes(const Diagnostic &diagnostic, const Gutter &gutter) -> void {
     for (const String &note : diagnostic.notes()) {
-      renderLabelled("note:", auxiliaryStyle, note, depth);
+      renderLabelled("note:", auxiliaryStyle, note, gutter);
     }
     for (const String &help : diagnostic.helpMessages()) {
-      renderLabelled("help:", helpStyle, help, depth);
+      renderLabelled("help:", helpStyle, help, gutter);
     }
   }
 
-  auto renderTrace(const Diagnostic &diagnostic, usize depth) -> void {
+  auto renderTrace(const Diagnostic &diagnostic, const Gutter &gutter) -> void {
     if (options_.detail == DetailMode::Compact or not diagnostic.stacktrace()) {
       return;
     }
-    indent(depth);
-    put("stacktrace:", auxiliaryStyle);
+    putDetail(gutter, "stacktrace:", auxiliaryStyle);
     put("\n");
     std::istringstream input{std::to_string(*diagnostic.stacktrace())};
     String line;
     while (std::getline(input, line)) {
-      indent(depth + 1);
+      indent(gutter.depth);
+      put(String(gutter.width + 3, ' '));
       putText(line);
       put("\n");
     }
   }
 
-  auto renderMetadata(const Diagnostic &diagnostic, usize depth) -> void {
+  auto renderMetadata(const Diagnostic &diagnostic, const Gutter &gutter) -> void {
     if (options_.detail != DetailMode::Full) {
       return;
     }
-    indent(depth);
-    put("diagnostic:", auxiliaryStyle);
+    putDetail(gutter, "diagnostic:", auxiliaryStyle);
     put(" ");
     putText(diagnostic.code().domain);
     put("::");
@@ -304,15 +377,17 @@ private:
       ++depth;
     }
     renderHeader(diagnostic, depth);
+    const Gutter gutter = gutterOf(diagnostic, depth);
     // Explicit spans are the authoritative source anchors. Rendering the diagnostic construction location as
     // well would duplicate the path and often point at the builder call rather than the highlighted source.
-    if (diagnostic.spans().empty()) {
-      renderLocation(diagnostic.location(), depth);
+    const bool located = diagnostic.spans().empty() ? renderLocation(diagnostic.location(), gutter)
+                                                    : renderSpans(diagnostic, gutter);
+    if (located and hasDetails(diagnostic)) {
+      putGuide(gutter);
     }
-    renderSpans(diagnostic, depth);
-    renderNotes(diagnostic, depth);
-    renderTrace(diagnostic, depth);
-    renderMetadata(diagnostic, depth);
+    renderNotes(diagnostic, gutter);
+    renderTrace(diagnostic, gutter);
+    renderMetadata(diagnostic, gutter);
   }
 
   auto renderCauses(const Diagnostic &root) -> void {

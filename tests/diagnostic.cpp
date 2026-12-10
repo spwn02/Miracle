@@ -198,11 +198,11 @@ constexpr RenderOptions plainCompact{
           .presentation = Presentation::Terminal});
 
   Switch::check(styled.contains("\033[1m\033[38;5;9merror[E042]\033[0m"));
-  Switch::check(styled.contains("\033[1m\033[38;5;12m--> \033[0m"));
+  Switch::check(styled.contains("\033[1m\033[38;5;12m --> \033[0m"));
   Switch::check(styled.contains("\033[1m\033[38;5;9m^^^^^ expected a value\033[0m"));
-  Switch::check(styled.contains("\033[1m\033[38;5;14mnote:\033[0m context note"));
-  Switch::check(styled.contains("\033[1m\033[38;5;10mhelp:\033[0m actionable help"));
-  Switch::check(styled.contains("\033[1m\033[38;5;14mdiagnostic:\033[0m Code::Annotated (42)"));
+  Switch::check(styled.contains("\033[1m\033[38;5;14m= note:\033[0m context note"));
+  Switch::check(styled.contains("\033[1m\033[38;5;10m= help:\033[0m actionable help"));
+  Switch::check(styled.contains("\033[1m\033[38;5;14m= diagnostic:\033[0m Code::Annotated (42)"));
 
   const usize firstLocation = styled.find("--> ");
   Switch::require(firstLocation != String::npos);
@@ -238,9 +238,9 @@ constexpr RenderOptions plainCompact{
   Switch::check(text.contains("alpha beta gamma"));
   Switch::check(text.contains("selected text"));
   Switch::check(text.contains("secondary span"));
-  Switch::check(text.contains("note: context note"));
-  Switch::check(text.contains("help: actionable help"));
-  Switch::check(text.contains("diagnostic: Code::Annotated (42)"));
+  Switch::check(text.contains("= note: context note"));
+  Switch::check(text.contains("= help: actionable help"));
+  Switch::check(text.contains("= diagnostic: Code::Annotated (42)"));
   Switch::check(text.contains(std::to_string(location.line())));
   Switch::check(not text.contains("\033["));
 
@@ -271,13 +271,18 @@ constexpr RenderOptions snippetOptions{
   return newline == String::npos ? String{} : text.substr(newline + 1);
 }
 
+/// Snippet lines with the numbered/blank gutter (`<digits or spaces> | `) normalised to ` | `.
 [[nodiscard]] auto gutterLines(const String &text) -> Vec<String> {
   Vec<String> lines;
   std::istringstream input{text};
   String line;
   while (std::getline(input, line)) {
-    if (line.starts_with(" | "))
-      lines.push_back(line);
+    const usize bar = line.find(" | ");
+    if (bar == String::npos)
+      continue;
+    const StringView gutter = StringView{line}.substr(0, bar);
+    if (std::ranges::all_of(gutter, [](char c) { return c == ' ' or (c >= '0' and c <= '9'); }))
+      lines.push_back(line.substr(bar));
   }
   return lines;
 }
@@ -371,13 +376,14 @@ constexpr RenderOptions snippetOptions{
   Switch::check(not plain.contains('\x1b') and not plain.contains('\r') and not plain.contains('\t') and
                 not plain.contains('\x7f'));
   Switch::check(plain.contains("error[E000]: bad\\x1B[31m\\nerror[E999]: forged\n"));
-  Switch::check(plain.contains("note: line1\\nline2\\r\n"));
+  Switch::check(plain.contains("= note: line1\\nline2\\r\n"));
   Switch::check(plain.contains("help: tab\\there\\x7F\n"));
   Switch::check(plain.contains("la\\nbel"));
   // The forged text never starts a line of its own.
   Switch::check(not plain.contains("\nerror[E999]"));
   // Carets stay under the selected bytes after escaping: `a\tb\x1b c` -> `a\\tb\\x1Bc`, selection [2,4) = `b\x1b`.
-  Switch::check(plain.contains(" | a\\tb\\x1Bc\n | " + String(3, ' ') + "^^^^^"));
+  const String markerGutter(std::to_string(location.line()).size() + 1, ' ');
+  Switch::check(plain.contains(" | a\\tb\\x1Bc\n" + markerGutter + "| " + String(3, ' ') + "^^^^^"));
 
   const String terminal = render(diagnostic,
       {.color = ColorMode::Always,
@@ -416,10 +422,10 @@ constexpr RenderOptions snippetOptions{
                 "error[E000]: root\n"
                 "caused by:\n"
                 "  error[E000]: first\n"
-                "  note: n1\n"
+                "    = note: n1\n"
                 "  caused by:\n"
                 "    error[E000]: nested\n"
-                "    help: h\n"
+                "      = help: h\n"
                 "caused by:\n"
                 "  warning[E000]: second\n");
 }
