@@ -181,24 +181,22 @@ constexpr auto full = format::Message{Severity::Error, format::code("STR", 1, 3)
                           .help("second help");
 static_assert(full.view() ==
               "error[STR001]: invalid character type\n"
-              "  --> BasicStaticString\n"
-              "\n"
-              "  actual: UnstableChar\n"
-              "  size: 3\n"
-              "\n"
-              "   = note: the character type is not standard-layout\n"
-              "   = note: second note\n"
-              "\n"
-              "   = help: use a trivially-copyable, standard-layout character type\n"
-              "   = help: second help\n");
+              " --> BasicStaticString\n"
+              "  |\n"
+              "  = actual: UnstableChar\n"
+              "  = size: 3\n"
+              "  = note: the character type is not standard-layout\n"
+              "  = note: second note\n"
+              "  = help: use a trivially-copyable, standard-layout character type\n"
+              "  = help: second help\n");
 static_assert(full.view().back() == '\n' and not full.view().ends_with("\n\n"));
 static_assert(full.data()[full.size()] == '\0');
 
 // Omitted sections leave no gap.
 static_assert(format::Message{Severity::Note, format::code("N", 1), "h"}.note("n").view() ==
-              "note[N001]: h\n\n   = note: n\n");
+              "note[N001]: h\n  = note: n\n");
 static_assert(format::Message{Severity::Note, format::code("N", 1), "h"}.context("c").help("p").view() ==
-              "note[N001]: h\n  --> c\n\n   = help: p\n");
+              "note[N001]: h\n --> c\n  |\n  = help: p\n");
 
 // Styled fragments and labels: runs cover exact byte ranges, ascending and non-overlapping.
 constexpr auto styledMessage = format::Message{Severity::Error, format::code("ITR", 4), "bad"}
@@ -310,7 +308,7 @@ static_assert(format::Message{Severity::Error, format::code("E", 1), "a\nb\rc\td
               "error[E001]: a\\nb\\rc\\td\n");
 static_assert(format::Message{Severity::Error, format::code("E", 1), "x"}
                   .field("k", format::fragment(std::array<char, 5>{'\0', '\x1b', '\x01', '\x7f', '\xc3'}))
-                  .view() == "error[E001]: x\n\n  k: \\0\\x1B\\x01\\x7F\xc3\n");
+                  .view() == "error[E001]: x\n  = k: \\0\\x1B\\x01\\x7F\xc3\n");
 static_assert(format::Message{"a\nb\x1b"}.view() == "a\nb\x1b");
 
 // Extension never changes the original value and does not create a new type.
@@ -516,7 +514,7 @@ namespace Tests::formatting {
   format::RenderState diagnostic;
   Switch::check(format::emit(escaped, diagnostic, {.kind = format::EventKind::Heading, .text = "a\nb", .severity = Severity::Note}) == format::WriteResult::Written);
   Switch::check(format::emit(escaped, diagnostic, {.kind = format::EventKind::Field, .text = "\x1b[31m\x7f\xe2\x82\xac", .key = "k\tk"}) == format::WriteResult::Written);
-  Switch::check(escaped.bytes == "note: a\\nb\n\n  k\\tk: \\x1B[31m\\x7F\xe2\x82\xac\n");
+  Switch::check(escaped.bytes == "note: a\\nb\n  = k\\tk: \\x1B[31m\\x7F\xe2\x82\xac\n");
 }
 
 // TEST-FMT-SINK-002: one ANSI state machine across runtime fragments, no extra resets.

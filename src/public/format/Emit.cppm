@@ -16,9 +16,9 @@ enum class Section : u8 {
   Plain,
   /// The single `severity[code]: summary` line.
   Heading,
-  /// The optional, at most one, `--> context` line.
+  /// The optional, at most one, ` --> context` line.
   Context,
-  /// `key: value` lines.
+  /// `= key: value` lines.
   Fields,
   /// `= note:` lines.
   Notes,
@@ -178,39 +178,43 @@ constexpr auto writeHeading(Writer &writer, const Event &event) -> bool {
          writer.put(": ", {}) and writeEscaped(writer, event.text, event.style) and writer.put("\n", {});
 }
 
-/// Leading text of a context, note or help line.
-struct LineMarker final {
-  std::string_view indent;
-  std::string_view label;
+/// Label of a detail line, written after `= `.
+struct DetailLabel final {
+  std::string_view text;
+  Style style;
 };
 
-/// Writes one line below the heading. The context line hugs the heading; every later section is preceded by
-/// one blank line.
+/// Writes one line below the heading in the diagnostic renderer's gutter layout: ` --> context`, then a
+/// `  |` guide before the first detail that follows a context, then `  = label: text` details.
 template <SpanWriter Writer>
 constexpr auto writeLine(Writer &writer, const Section previous, const Event &event) -> bool {
-  const Section target = sectionOf(event.kind);
-  const bool separated = target > previous and (target != Section::Context or previous != Section::Heading);
-  if (separated and not writer.put("\n", {}))
-    return false;
+  if (event.kind == EventKind::Context) {
+    return writer.put(" --> ", sourceStyle) and writeEscaped(writer, event.text, event.style) and
+           writer.put("\n", {});
+  }
 
-  const bool prefixed = match (event.kind) -> bool {
-    case EventKind::Field =>
-      writer.put("  ", {}) and writeEscaped(writer, event.key, {}) and writer.put(": ", {});
-    case _ =>
-      do {
-        const auto [indent, label] = match (event.kind) -> LineMarker {
-          using enum EventKind;
+  const bool guided = previous != Section::Context or
+                      (writer.put("  ", {}) and writer.put("|", sourceStyle) and writer.put("\n", {}));
 
-          case Context => LineMarker{.indent = "  ", .label = "-->"};
-          case Note => LineMarker{.indent = "   ", .label = "= note:"};
-          case Help => LineMarker{.indent = "   ", .label = "= help:"};
-          case _ => std::unreachable();
-        };
-        do_return writer.put(indent, {}) and writer.put(label, severityStyle(Severity::Note)) and
-            writer.put(" ", {});
-      };
-  };
-  return prefixed and writeEscaped(writer, event.text, event.style) and writer.put("\n", {});
+  const bool labelled = guided and writer.put("  ", {}) and
+                        match (event.kind) -> bool {
+                          case EventKind::Field =>
+                            writer.put("= ", auxiliaryStyle) and writeEscaped(writer, event.key, auxiliaryStyle) and
+                                writer.put(":", auxiliaryStyle);
+                          case _ =>
+                            do {
+                              const auto [label, style] = match (event.kind) -> DetailLabel {
+                                using enum EventKind;
+
+                                case Note => DetailLabel{.text = "= note:", .style = auxiliaryStyle};
+                                case Help => DetailLabel{.text = "= help:", .style = helpStyle};
+                                case _ => std::unreachable();
+                              };
+                              do_return writer.put(label, style);
+                            };
+                        };
+  return labelled and writer.put(" ", {}) and writeEscaped(writer, event.text, event.style) and
+         writer.put("\n", {});
 }
 
 /// The one canonical layout algorithm. Header: `severity[code]: summary\n`; each item ends in exactly one LF;

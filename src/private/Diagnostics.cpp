@@ -5,13 +5,10 @@ namespace Miracle {
 namespace {
 
 using format::Style;
-using format::TerminalColor;
 
-// NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers)
-constexpr Style sourceStyle{.foreground = TerminalColor::indexed(12), .bold = true};
-constexpr Style auxiliaryStyle{.foreground = TerminalColor::indexed(14), .bold = true};
-constexpr Style helpStyle{.foreground = TerminalColor::indexed(10), .bold = true};
-// NOLINTEND(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers)
+using format::auxiliaryStyle;
+using format::helpStyle;
+using format::sourceStyle;
 
 /// Byte destination over a standard stream, adapting it to Format's `TextSink` protocol.
 class StreamSink final {

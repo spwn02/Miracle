@@ -71,6 +71,8 @@ namespace Miracle::format {
 inline constexpr u8 brightBlack = 8;
 inline constexpr u8 brightRed = 9;
 inline constexpr u8 brightYellow = 11;
+inline constexpr u8 brightGreen = 10;
+inline constexpr u8 brightBlue = 12;
 inline constexpr u8 brightCyan = 14;
 
 } // namespace Miracle::format
@@ -89,5 +91,12 @@ export namespace Miracle::format {
     case _ => std::unreachable();
   };
 }
+
+/// Location arrow and source gutter (`-->`, `|`).
+inline constexpr Style sourceStyle{.foreground = TerminalColor::indexed(brightBlue), .bold = true};
+/// Detail labels (`= note:`, `= key:`, `caused by:`).
+inline constexpr Style auxiliaryStyle{.foreground = TerminalColor::indexed(brightCyan), .bold = true};
+/// The `= help:` label.
+inline constexpr Style helpStyle{.foreground = TerminalColor::indexed(brightGreen), .bold = true};
 
 } // namespace Miracle::format
