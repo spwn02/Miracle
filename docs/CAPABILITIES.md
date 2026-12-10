@@ -25,6 +25,10 @@ contracts
 debugging
 stacktrace
 literalUtf8
+patternMatching
+doExpressions
+tokenInjection
+structuralStdTypes
 ```
 
 Example:
@@ -74,6 +78,15 @@ stacktrace
 
 literalUtf8
   std::text_encoding::literal() == std::text_encoding::UTF8
+```
+
+Language and library facilities adopted from the C++29 working draft have their own hard probes:
+
+```text
+patternMatching     match expressions with guards (Format)
+doExpressions       do expressions (Feature)
+tokenInjection      token-sequence injection and macro declarations (Macros)
+structuralStdTypes  structural std::string_view and std::span (Format code-domain annotations)
 ```
 
 The reflection-annotation probe also calls `std::meta::annotations_of_with_type`; this is intentional because the Diagnostic code-domain implementation consumes the typed annotation query for alignment metadata. The probe is capability-based only—there are no compiler version allowlists.

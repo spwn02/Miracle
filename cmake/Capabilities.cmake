@@ -68,7 +68,11 @@ function(miracle_check_capabilities)
       contracts
       debugging
       stacktrace
-      literal_utf8)
+      literal_utf8
+      pattern_matching
+      do_expressions
+      token_injection
+      structural_std_types)
 
   set(capability_import_std_description
       "C++26 import std and standard-library module consumption")
@@ -92,6 +96,14 @@ function(miracle_check_capabilities)
       "C++23 stacktrace capture exported by import std")
   set(capability_literal_utf8_description
       "UTF-8 ordinary string literal execution encoding")
+  set(capability_pattern_matching_description
+      "C++29 match expressions with guards")
+  set(capability_do_expressions_description
+      "C++29 do expressions")
+  set(capability_token_injection_description
+      "token-sequence injection and macro declarations")
+  set(capability_structural_std_types_description
+      "structural std::string_view and std::span")
 
   file(
     WRITE "${capability_source_dir}/import_std.cpp"
@@ -326,6 +338,73 @@ static_assert(std::text_encoding::literal() == std::text_encoding::UTF8);
 auto main() -> int {
   return 0;
 }]=])
+
+  file(
+    WRITE "${capability_source_dir}/pattern_matching.cpp"
+    [=[
+import std;
+
+constexpr auto classify(const int value) -> int {
+  return match (value) -> int {
+    case 0 => 10;
+    case _ if (value > 0) => 20;
+    case _ => 30;
+  };
+}
+static_assert(classify(0) == 10 and classify(5) == 20 and classify(-1) == 30);
+
+auto main() -> int {
+  return 0;
+}
+]=])
+
+  file(
+    WRITE "${capability_source_dir}/do_expressions.cpp"
+    [=[
+import std;
+
+constexpr auto pick(const bool first) -> int {
+  return do -> int {
+    if (first) {
+      do_return 1;
+    }
+    do_return 2;
+  };
+}
+static_assert(pick(true) == 1 and pick(false) == 2);
+
+auto main() -> int {
+  return 0;
+}
+]=])
+
+  file(
+    WRITE "${capability_source_dir}/token_injection.cpp"
+    [=[
+import std;
+
+template <class T>
+macro forwarded(T &&value) {
+  return ^^{ static_cast<\(type_of(value))&&>(\(value)) };
+}
+
+auto main() -> int {
+  return 0;
+}
+]=])
+
+  file(
+    WRITE "${capability_source_dir}/structural_std_types.cpp"
+    [=[
+import std;
+
+static_assert(std::meta::is_structural_type(^^std::string_view));
+static_assert(std::meta::is_structural_type(^^std::span<const int>));
+
+auto main() -> int {
+  return 0;
+}
+]=])
 
   set(capability_targets)
   foreach(name IN LISTS capability_names)

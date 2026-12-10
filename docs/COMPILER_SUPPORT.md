@@ -193,6 +193,10 @@ contracts
 debugging
 stacktrace
 literal_utf8
+pattern_matching
+do_expressions
+token_injection
+structural_std_types
 ```
 
 The probes compile in one nested CMake build so the `std` module can be reused across checks. Toolchain resolution follows the effective compiler environment: an explicit `MIRACLE_CAPABILITY_TOOLCHAIN_FILE` override first, then `VCPKG_CHAINLOAD_TOOLCHAIN_FILE` for wrapper toolchains such as vcpkg, then the ordinary `CMAKE_TOOLCHAIN_FILE`. Without a toolchain file, the probe project reuses the selected compiler and global C++ flags. This keeps implementation-specific mode selection at the toolchain boundary while testing the same effective C++29 environment as Miracle itself. Every failed target gets its own build log. Configuration also writes a machine-readable `MiracleCapabilities.json` into the Miracle build directory.

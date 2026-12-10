@@ -39,4 +39,16 @@ inline constexpr bool stacktrace = @MIRACLE_CAPABILITY_STACKTRACE_CPP@;
 /// Ordinary string literals use UTF-8 execution encoding.
 inline constexpr bool literalUtf8 = @MIRACLE_CAPABILITY_LITERAL_UTF8_CPP@;
 
+/// C++29 `match` expressions with guards are available.
+inline constexpr bool patternMatching = @MIRACLE_CAPABILITY_PATTERN_MATCHING_CPP@;
+
+/// C++29 `do` expressions are available.
+inline constexpr bool doExpressions = @MIRACLE_CAPABILITY_DO_EXPRESSIONS_CPP@;
+
+/// Token-sequence injection and `macro` declarations are available.
+inline constexpr bool tokenInjection = @MIRACLE_CAPABILITY_TOKEN_INJECTION_CPP@;
+
+/// `std::string_view` and `std::span` are structural types.
+inline constexpr bool structuralStdTypes = @MIRACLE_CAPABILITY_STRUCTURAL_STD_TYPES_CPP@;
+
 } // namespace Miracle::capabilities

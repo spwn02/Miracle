@@ -74,7 +74,11 @@ set(miracle_capability_names
     contracts
     debugging
     stacktrace
-    literal_utf8)
+    literal_utf8
+    pattern_matching
+    do_expressions
+    token_injection
+    structural_std_types)
 
 foreach(name IN LISTS miracle_capability_names)
   string(TOUPPER "${name}" capability_name)
