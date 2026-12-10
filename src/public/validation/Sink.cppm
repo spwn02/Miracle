@@ -99,14 +99,17 @@ constexpr auto makeFinding(R rule,
 
 class FindingSink final {
 public:
+  /// Position of the next recorded finding; a failed rule's subtree is `[mark, end)`.
   [[nodiscard]] constexpr auto mark() const noexcept -> usize {
-    return errors_.size();
+    return findings_.size();
   }
 
+  /// Appends a finding; on allocation failure the finding is dropped and the sink is marked truncated.
   constexpr auto record(Finding finding) noexcept -> bool {
     try {
-      errors_.push_back(finding);
+      findings_.push_back(finding);
     } catch (const std::exception &) {
+      truncated_ = true;
       return false;
     }
 
@@ -114,20 +117,33 @@ public:
   }
 
   [[nodiscard]] constexpr auto movedFrom(usize mark) const noexcept -> bool {
-    return mark < errors_.size();
+    return mark < findings_.size();
   }
 
-  constexpr auto rollback(const usize mark) noexcept -> bool {
-    if (movedFrom(mark)) {
-      try {
-        errors_.resize(mark);
-        truncated_ = true;
-      } catch (const std::exception &) {
-        return false;
-      }
+  /// Discards the findings recorded since `mark`; used when the rule that started there is satisfied.
+  constexpr auto rollback(const usize mark) noexcept -> void {
+    if (movedFrom(mark))
+      findings_.erase(findings_.begin() + static_cast<std::ptrdiff_t>(mark), findings_.end());
+  }
+
+  /// Closes a failed rule that started at `mark`. Zero roots: records `node`. One root: passes it through.
+  /// Several roots: `node` adopts them as causes. Findings stay in post-order (children before parent).
+  constexpr auto close(const usize mark, Finding node) noexcept -> bool {
+    if (roots(mark) == 1)
+      return true;
+    return wrap(mark, node);
+  }
+
+  /// Records `node` as the parent of every root recorded since `mark`, even a single one.
+  constexpr auto wrap(const usize mark, Finding node) noexcept -> bool {
+    const usize index = findings_.size();
+    for (Finding &finding : std::span{findings_}.subspan(std::min(mark, index))) {
+      if (finding.parent == noParent)
+        finding.parent = index;
     }
 
-    return true;
+    node.parent = noParent;
+    return record(node);
   }
 
   [[nodiscard]] constexpr auto truncated() const noexcept -> bool {
@@ -136,12 +152,18 @@ public:
 
   /// Peristent backing representation.
   [[nodiscard]] consteval auto snapshot() const -> std::span<const Finding> {
-    return std::define_static_array(errors_);
+    return std::define_static_array(findings_);
   }
 
 private:
-  std::vector<Finding> errors_;
+  std::vector<Finding> findings_;
   bool truncated_{};
+
+  /// Number of unadopted findings recorded since `mark`.
+  [[nodiscard]] constexpr auto roots(const usize mark) const noexcept -> usize {
+    const auto range = std::span{findings_}.subspan(std::min(mark, findings_.size()));
+    return static_cast<usize>(std::ranges::count(range, noParent, &Finding::parent));
+  }
 };
 
 } // namespace Miracle::meta

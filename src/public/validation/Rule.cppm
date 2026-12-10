@@ -74,10 +74,7 @@ consteval auto adaptiveInvoke(const R &rule,
     const ValidationContext &ctx,
     std::optional<FindingSink &> sink = std::nullopt) -> ValidationCheck {
   ValidationCheck result{};
-  usize parent{};
-
-  if (sink)
-    parent = sink->mark();
+  const usize parent = sink ? sink->mark() : 0;
 
   try {
     // Prefer context-aware overloads
@@ -106,23 +103,24 @@ consteval auto adaptiveInvoke(const R &rule,
             format::message(Severity::Error, ValidationCode::UnsupportedRule)
                 .context("Validation adaptive invocation")
                 .field("rule", meta::displayStringOf(^^R))
-                .help("Rule must must accept either `ValidationContext` or `meta::info`"));
+                .help("Rule must accept either `ValidationContext` or `meta::info`"));
       }
     }
   } catch (const meta::exception &exception) {
     if (sink) {
-      Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error);
+      Finding finding = makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent);
       finding.help = {meta::defineStaticString(std::string_view{exception.what()})};
-      finding.parent = parent;
       sink->record(finding);
     }
   }
 
+  // Rules are user-extensible and may record nothing, one finding or several: satisfied rules discard their
+  // subtree, failed ones are closed into exactly one root.
   if (sink) {
     if (result)
       sink->rollback(parent);
-    else if (not sink->movedFrom(parent))
-      sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent));
+    else
+      sink->close(parent, makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
   }
 
   return result;
@@ -138,24 +136,21 @@ struct All final {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    usize parent{noParent};
-
-    if (sink)
-      parent = sink->mark();
+    const usize mark = sink ? sink->mark() : 0;
 
     template for (const Rule auto &rule : children) {
       const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
 
       if (not result) {
-        if (sink and not sink->movedFrom(parent))
-          sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent));
+        if (sink and not sink->movedFrom(mark))
+          sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
 
         return result;
       }
     }
 
     if (sink)
-      sink->rollback(parent);
+      sink->rollback(mark);
 
     return ValidationStatus::Satisfied;
   }
@@ -171,30 +166,23 @@ struct Any final {
 
   [[nodiscard]] consteval auto check(const ValidationContext &ctx,
       const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
-    usize parent{noParent};
-
-    if (sink)
-      parent = sink->mark();
-
+    const usize mark = sink ? sink->mark() : 0;
     ValidationStatus status = ValidationStatus::Unsatisfied;
 
     template for (const Rule auto &rule : children) {
-      usize checkpoint{noParent};
-
-      if (sink)
-        checkpoint = sink->mark();
-
+      const usize checkpoint = sink ? sink->mark() : 0;
       const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
 
       if (result) {
+        // A satisfied alternative discards the evidence of every failed one before it.
         if (sink)
-          sink->rollback(parent);
+          sink->rollback(mark);
 
         return result;
       }
 
       if (sink and not sink->movedFrom(checkpoint))
-        sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error, parent));
+        sink->record(makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error));
 
       if (result.status() == ValidationStatus::InvalidDomain)
         status = ValidationStatus::InvalidDomain;
@@ -351,18 +339,11 @@ struct Each {
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
-    usize parent{noParent};
-
-    if (sink)
-      parent = sink->mark();
+    const usize mark = sink ? sink->mark() : 0;
 
     for (const Info mem : *selection.entities) {
-      usize checkpoint{noParent};
-
-      if (sink)
-        checkpoint = sink->mark();
-
-      ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
+      const usize checkpoint = sink ? sink->mark() : 0;
+      const ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
 
       if (not result) {
         if (sink and not sink->movedFrom(checkpoint))
@@ -374,7 +355,7 @@ struct Each {
     }
 
     if (sink)
-      sink->rollback(parent);
+      sink->rollback(mark);
 
     return ValidationStatus::Satisfied;
   }
@@ -391,24 +372,16 @@ struct Exists {
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
-    usize parent{noParent};
-
-    if (sink)
-      parent = sink->mark();
-
+    const usize mark = sink ? sink->mark() : 0;
     ValidationStatus status{ValidationStatus::Unsatisfied};
 
     for (const Info mem : *selection.entities) {
-      usize checkpoint{noParent};
-
-      if (sink)
-        checkpoint = sink->mark();
-
-      ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
+      const usize checkpoint = sink ? sink->mark() : 0;
+      const ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
 
       if (result) {
         if (sink)
-          sink->rollback(parent);
+          sink->rollback(mark);
 
         return result;
       }
