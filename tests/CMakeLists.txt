@@ -38,7 +38,6 @@ add_executable(
   meta/query/lifetimes.cpp
   meta/query/interop.cpp
   validation/acceptance.cpp
-  validation/diagnostics.cpp
   validation/validation.cpp
   reflection.cpp
   static-string.cpp
