@@ -578,7 +578,8 @@ static_assert(validEvidenceTree(check<User, NestedAlternatives>().findings()));
   auto report = result.describe();
 
   Switch::require(report);
-  Switch::check(Switch::eq(report->code().numeric, codeDescriptor(ValidationCode::UncaughtException).numeric));
+  Switch::check(
+      Switch::eq(report->code().numeric, codeDescriptor(ValidationCode::UncaughtException).numeric));
   Switch::require(not report->helpMessages().empty());
   Switch::check(Switch::eq(std::string_view{report->helpMessages().front()}, "test reflection failure"sv));
 }
@@ -588,7 +589,7 @@ static_assert(validEvidenceTree(check<User, NestedAlternatives>().findings()));
   constexpr auto result = check<User, NestedAlternatives>();
 
   static_assert(result.status() == Unsatisfied);
-  static_assert(result.findings().size() == 5);
+  static_assert(result.findings().size() == 5); // NOLINT
 
   auto report = result.describe();
 
@@ -614,8 +615,8 @@ struct SelfExplained final {
     return false;
   }
 
-  static consteval auto explain([[maybe_unused]] const ValidationContext &ctx, [[maybe_unused]] ValidationCode code)
-      -> Finding {
+  static consteval auto explain([[maybe_unused]] const ValidationContext &ctx,
+      [[maybe_unused]] ValidationCode code) -> Finding {
     throw 1;
   }
 };
@@ -645,7 +646,6 @@ static_assert(not check<User, SingleRule<Pass>>().truncated());
   Switch::check(Switch::eq(report->causes()[1].code().prefix, "VAL"sv));
 }
 
-
 consteval {
   Switch::discover<^^validationAcceptance>();
 }
@@ -658,7 +658,7 @@ consteval {
 
 // `mandate` defaults to public access; `Access::current()` opts into the caller's access.
 class Guarded final {
-  int hidden{};
+  int hidden{}; // NOLINT(readability-identifier-naming)
 
 public:
   int shown{};
