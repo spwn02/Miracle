@@ -8,13 +8,15 @@ template <Policy P>
 [[nodiscard]] consteval auto check(const Info subject,
     const Access access = Access::current(),
     const ValidationConfig config = {}) -> ValidationCheck {
-  const ValidationContext ctx{subject, access, config};
+  ValidationContext ctx{subject, access, config};
   constexpr auto policy = P::rules();
 
   FindingSink sink{};
+  ctx.attach(sink);
+
   const usize checkpoint = sink.mark();
 
-  const ValidationCheck result = rules::adaptiveInvoke(policy, ctx, sink).status();
+  const ValidationCheck result = rules::adaptiveInvoke(policy, ctx).status();
   if (result) {
     sink.rollback(checkpoint);
   } else if (not sink.movedFrom(checkpoint)) {

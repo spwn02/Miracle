@@ -116,15 +116,8 @@ concept Selector = requires(const C &condition, const ValidationContext &ctx) {
 };
 
 template <class R>
-concept Rule = requires(const R &rule, const ValidationContext &ctx, FindingSink &sink) {
-  rules::normalize(rule.check(ctx, sink));
-  rules::normalize(rule.check(ctx, std::nullopt));
-} or requires(const R &rule, const ValidationContext &ctx) {
-  rules::normalize(rule.check(ctx));
-} or requires(const R &rule, const Info info, FindingSink &sink) {
-  rules::normalize(rule.check(info, sink));
-  rules::normalize(rule.check(info, std::nullopt));
-} or requires(const R &rule, const meta::Info info) { rules::normalize(rule.check(info)); };
+concept Rule = requires(const R &rule, const ValidationContext &ctx) { rules::normalize(rule.check(ctx)); } or
+               requires(const R &rule, const meta::Info info) { rules::normalize(rule.check(info)); };
 
 template <class P>
 concept Policy = requires { P::rules(); } and Rule<decltype(P::rules())>;

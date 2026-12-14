@@ -43,25 +43,19 @@ struct ValidationPredicate final {
 };
 
 template <class P>
-concept Callable = (requires(const P &predicate, const ValidationContext &ctx, FindingSink &sink) {
-  rules::normalize(predicate.callable(ctx, sink));
-  rules::normalize(predicate.callable(ctx, std::nullopt));
-} or requires(const P &predicate, const ValidationContext &ctx) {
+concept Callable = (requires(const P &predicate, const ValidationContext &ctx) {
   rules::normalize(predicate.callable(ctx));
-} or requires(const P &predicate, const Info info, FindingSink &sink) {
-  rules::normalize(predicate.callable(info, sink));
-  rules::normalize(predicate.callable(info, std::nullopt));
-} or requires(const P &predicate, const meta::Info info) { rules::normalize(predicate.callable(info)); }) and not std::is_reference_v<P>;
+} or requires(const P &predicate, const meta::Info info) {
+  rules::normalize(predicate.callable(info));
+}) and not std::is_reference_v<P>;
 
 namespace rules {
 
 template <Rule R>
-consteval auto adaptiveInvoke(const R &rule,
-    const ValidationContext &ctx,
-    std::optional<FindingSink &> explicitSink = std::nullopt) -> ValidationCheck {
+consteval auto adaptiveInvoke(const R &rule, const ValidationContext &ctx) -> ValidationCheck {
   ValidationContext env = ctx;
   // An explicit sink wins; otherwise the child inherits the sink of the environment it was derived from.
-  const std::optional<FindingSink &> sink = explicitSink ? explicitSink : ctx.sink();
+  const std::optional<FindingSink &> sink = ctx.sink();
   ValidationCheck result;
   bool failed{};
 
@@ -149,12 +143,12 @@ struct All final {
       : children(rules...) {
   }
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
 
     template for (const Rule auto &rule : children) {
-      const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
+      const ValidationCheck result = adaptiveInvoke(rule, ctx);
 
       if (not result) {
         if (sink and not sink->movedFrom(parent))
@@ -179,14 +173,14 @@ struct Any final {
       : children(rules...) {
   }
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
     ValidationStatus status = ValidationStatus::Unsatisfied;
 
     template for (const Rule auto &rule : children) {
       const usize checkpoint = sink ? sink->mark() : 0;
-      const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
+      const ValidationCheck result = adaptiveInvoke(rule, ctx);
 
       if (result) {
         // A satisfied alternative discards the evidence of every failed one before it.
@@ -211,10 +205,10 @@ template <Rule R>
 struct Negate {
   [[no_unique_address]] R rule;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
-    const ValidationCheck result = adaptiveInvoke(rule, ctx, sink);
+    const ValidationCheck result = adaptiveInvoke(rule, ctx);
 
     return match (result.status()) -> ValidationCheck {
       using enum ValidationStatus;
@@ -251,17 +245,17 @@ struct When {
   [[no_unique_address]] C condition;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
-    const ValidationCheck result = adaptiveInvoke(condition, ctx, sink);
+    const ValidationCheck result = adaptiveInvoke(condition, ctx);
 
     return match (result.status()) -> ValidationCheck {
       using enum ValidationStatus;
 
       case Satisfied =>
         do {
-          const ValidationCheck required = adaptiveInvoke(requirement, ctx, sink);
+          const ValidationCheck required = adaptiveInvoke(requirement, ctx);
 
           if (sink) {
             if (required)
@@ -296,13 +290,13 @@ struct Guard {
   [[no_unique_address]] P predicate;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
-    const ValidationCheck result = adaptiveInvoke(predicate, ctx, sink);
+    const ValidationCheck result = adaptiveInvoke(predicate, ctx);
 
     if (result) {
-      const ValidationCheck required = adaptiveInvoke(requirement, ctx, sink);
+      const ValidationCheck required = adaptiveInvoke(requirement, ctx);
 
       if (sink) {
         if (required)
@@ -328,17 +322,17 @@ struct Each {
   [[no_unique_address]] S selector;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
 
     for (const Info mem : *selection.entities) {
       const usize checkpoint = sink ? sink->mark() : 0;
-      const ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
+      const ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem));
 
       if (not result) {
         if (sink and not sink->movedFrom(checkpoint))
@@ -361,18 +355,18 @@ struct Exists {
   [[no_unique_address]] S selector;
   [[no_unique_address]] R requirement;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const -> ValidationCheck {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const -> ValidationCheck {
     const Selection selection = selector.select(ctx);
     if (not selection)
       return ValidationStatus::InvalidDomain;
 
+    const auto sink = ctx.sink();
     const usize parent = sink ? sink->mark() : 0;
     ValidationStatus status{ValidationStatus::Unsatisfied};
 
     for (const Info mem : *selection.entities) {
       const usize checkpoint = sink ? sink->mark() : 0;
-      const ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem), sink);
+      const ValidationCheck result = adaptiveInvoke(requirement, ctx.with(mem));
 
       if (result) {
         if (sink)
@@ -396,15 +390,11 @@ template <Callable F>
 struct PredicateRule {
   [[no_unique_address]] F callable;
 
-  [[nodiscard]] consteval auto check(const ValidationContext &ctx,
-      const std::optional<FindingSink &> sink = std::nullopt) const {
-    if constexpr (requires { normalize(callable.callable(ctx, sink)); }) {
-      return normalize(callable.callable(ctx, sink));
-    } else if constexpr (requires { normalize(callable.callable(ctx)); }) {
+  [[nodiscard]] consteval auto check(const ValidationContext &ctx) const {
+    if constexpr (requires { normalize(callable.callable(ctx)); }) {
       return normalize(callable.callable(ctx));
     } else {
-      static_assert(not(
-                        requires { callable.callable(ctx, sink); } or requires { callable.callable(ctx); }),
+      static_assert(not(requires { callable.callable(ctx); }),
           format::message(Severity::Error, ValidationCode::ConstraintFailed)
               .context("Predicate callable adaptive invocation")
               .field("callable", meta::displayStringOf(^^F))
@@ -412,9 +402,7 @@ struct PredicateRule {
               .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
 
       // Fall back to the raw reflection
-      if constexpr (requires { normalize(callable.callable(ctx.current(), sink)); }) {
-        return normalize(callable.callable(ctx.current(), sink));
-      } else if constexpr (requires { normalize(callable.callable(ctx.current())); }) {
+      if constexpr (requires { normalize(callable.callable(ctx.current())); }) {
         return normalize(callable.callable(ctx.current()));
       }
 
