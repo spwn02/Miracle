@@ -6,6 +6,28 @@ The project is currently pre-1.0 and follows semantic versioning for release num
 
 ## Unreleased
 
+## 0.6.4 - 2026-12-14
+
+### Added
+
+- `ValidationContext` carries a `ValidationConfig` and the evaluation environment: `config()`, `depth()`, `visits()`, `sink()`, `reporting()` and `tracing()`. Child contexts made with `with()` inherit the sink and config and report depth and visits to their parent.
+- `check`, `valid`, `validationSnapshot`, `require` and `mandate` accept a `ValidationConfig` (`mandate` as a template argument). `maxDepth` and `maxRuleVisits` are enforced: exceeding either fails the rule with `InvalidDomain`.
+- `ValidationConfig` gains `CollectionMode collection` (`FailFast`, `CollectFailures`); `ValidationTraceKind` and `ValidationTraceEvent` are declared for tracing.
+- `ValidationCheck::truncated()` reports dropped evidence, and `describe()` notes on the root when findings were omitted.
+- `meta::subobjects` selector.
+
+### Changed
+
+- **Breaking:** rules no longer receive a `FindingSink` parameter. `Rule`, `Callable` and the built-in combinators take only `const ValidationContext &` (or `meta::Info`); a rule reaches the sink through `ctx.sink()`. The `check(ctx, sink)` / `check(info, sink)` overload forms are removed.
+- `ValidationConfig`, `CycleHandling`, `Selection`, `Selector`, `Rule` and `Policy` moved to the `:Types` partition.
+- `FindingSink::close` takes a `Finding` factory and builds the fallback or aggregate only when no single root exists, so a rule that already explained its failure never runs an unneeded `explain()`.
+- `ValidationCode` enumerators have explicit values; published `VALnnn` codes no longer shift when enumerators are added. Current numbering is unchanged.
+
+### Fixed
+
+- An exception thrown by reflection inside a rule is recorded as an ordinary root coded `UncaughtException` instead of being parented to its own checkpoint, which broke the post-order invariant and dropped the exception text from reports.
+- `FindingSink` appends the parent before adopting roots, so retained evidence stays intact when the parent record is rejected.
+
 ## 0.6.3 - 2026-12-11
 
 ### Added
