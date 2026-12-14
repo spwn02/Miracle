@@ -39,6 +39,7 @@ add_executable(
   meta/query/interop.cpp
   validation/acceptance.cpp
   validation/validation.cpp
+  validation/environment.cpp
   reflection.cpp
   static-string.cpp
   feature.cpp

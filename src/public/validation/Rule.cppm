@@ -2,7 +2,7 @@ export module Miracle.Validation:Rule;
 
 import Miracle.Macros;
 
-import :Selection;
+import :Types;
 import :Sink;
 import :Check;
 
@@ -23,20 +23,6 @@ consteval auto normalize(ValidationCheck check) noexcept -> ValidationCheck {
 }
 
 } // namespace rules
-
-template <class R>
-concept Rule = requires(const R &rule, const ValidationContext &ctx, FindingSink &sink) {
-  rules::normalize(rule.check(ctx, sink));
-  rules::normalize(rule.check(ctx, std::nullopt));
-} or requires(const R &rule, const ValidationContext &ctx) {
-  rules::normalize(rule.check(ctx));
-} or requires(const R &rule, const Info info, FindingSink &sink) {
-  rules::normalize(rule.check(info, sink));
-  rules::normalize(rule.check(info, std::nullopt));
-} or requires(const R &rule, const meta::Info info) { rules::normalize(rule.check(info)); };
-
-template <class P>
-concept Policy = requires { P::rules(); } and Rule<decltype(P::rules())>;
 
 template <class F>
 concept Invocable = requires(F &&predicate, const ValidationContext &ctx) {
@@ -72,20 +58,43 @@ namespace rules {
 template <Rule R>
 consteval auto adaptiveInvoke(const R &rule,
     const ValidationContext &ctx,
-    std::optional<FindingSink &> sink = std::nullopt) -> ValidationCheck {
-  ValidationCheck result{};
+    std::optional<FindingSink &> explicitSink = std::nullopt) -> ValidationCheck {
+  ValidationContext env = ctx;
+  // An explicit sink wins; otherwise the child inherits the sink of the environment it was derived from.
+  const std::optional<FindingSink &> sink = explicitSink ? explicitSink : ctx.sink();
+  ValidationCheck result;
+  bool failed{};
+
+  if (env.depth() + 1 > env.config().maxDepth) {
+    failed = true;
+  }
+
+  if (env.visits() + 1 > env.config().maxRuleVisits) {
+    failed = true;
+  }
+
+  if (failed) {
+    return ValidationStatus::InvalidDomain;
+  }
+
   // Start of this rule's subtree in post-order evidence; never a parent index.
   const usize mark = sink ? sink->mark() : 0;
 
+  if (sink)
+    env.attach(*sink);
+
+  env.enter();
+  env.visited();
+
   try {
     // Prefer context-aware overloads
-    if constexpr (requires { normalize(rule.check(ctx, sink)); }) {
-      result = normalize(rule.check(ctx, sink));
-    } else if constexpr (requires { normalize(rule.check(ctx)); }) {
-      result = normalize(rule.check(ctx));
+    if constexpr (requires { normalize(rule.check(env, sink)); }) {
+      result = normalize(rule.check(env, sink));
+    } else if constexpr (requires { normalize(rule.check(env)); }) {
+      result = normalize(rule.check(env));
     } else {
       static_assert(not(
-                        requires { rule.check(ctx, sink); } or requires { rule.check(ctx); }),
+                        requires { rule.check(env, sink); } or requires { rule.check(env); }),
           format::message(Severity::Error, ValidationCode::ConstraintFailed)
               .context("Validation adaptive invocation")
               .field("rule", meta::displayStringOf(^^R))
@@ -93,10 +102,10 @@ consteval auto adaptiveInvoke(const R &rule,
               .help("consider changing return type or provide `rules::normalize(T)` overload for `T`"));
 
       // Fall back to the raw reflection
-      if constexpr (requires { normalize(rule.check(ctx.current(), sink)); }) {
-        result = normalize(rule.check(ctx.current(), sink));
-      } else if constexpr (requires { normalize(rule.check(ctx.current())); }) {
-        result = normalize(rule.check(ctx.current()));
+      if constexpr (requires { normalize(rule.check(env.current(), sink)); }) {
+        result = normalize(rule.check(env.current(), sink));
+      } else if constexpr (requires { normalize(rule.check(env.current())); }) {
+        result = normalize(rule.check(env.current()));
       }
 
       else {
@@ -107,14 +116,17 @@ consteval auto adaptiveInvoke(const R &rule,
                 .help("Rule must accept either `ValidationContext` or `meta::info`"));
       }
     }
+
   } catch (const meta::exception &exception) {
     if (sink) {
       // Unadopted leaf: `close` passes it through or adopts it like any other evidence.
-      Finding finding = makeFinding(rule, ctx, ValidationCode::UncaughtException, Severity::Error);
+      Finding finding = makeFinding(rule, env, ValidationCode::UncaughtException, Severity::Error);
       finding.help = {meta::defineStaticString(std::string_view{exception.what()})};
       sink->record(finding);
     }
   }
+
+  env.leave();
 
   // Rules are user-extensible and may record nothing, one finding or several: satisfied rules discard their
   // subtree, failed ones are closed into exactly one root.
@@ -123,7 +135,7 @@ consteval auto adaptiveInvoke(const R &rule,
       sink->rollback(mark);
     else
       sink->close(mark,
-          [&] -> Finding { return makeFinding(rule, ctx, statusToCode(result.status()), Severity::Error); });
+          [&] -> Finding { return makeFinding(rule, env, statusToCode(result.status()), Severity::Error); });
   }
 
   return result;

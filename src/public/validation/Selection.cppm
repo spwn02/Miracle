@@ -1,23 +1,7 @@
 export module Miracle.Validation:Selection;
 
 import :Types;
-
-export namespace Miracle::meta {
-
-struct Selection {
-  std::optional<std::span<const Info>> entities;
-
-  [[nodiscard]] constexpr explicit operator bool() const noexcept {
-    return static_cast<bool>(entities);
-  }
-};
-
-template <class C>
-concept Selector = requires(const C &condition, const ValidationContext &ctx) {
-  { condition.select(ctx) } -> std::same_as<Selection>;
-};
-
-} // namespace Miracle::meta
+import :Rule;
 
 export namespace Miracle::meta::rules {
 
@@ -85,6 +69,14 @@ struct AnnotationsSelector final {
   }
 };
 
+struct SubobjectsSelector final {
+  [[nodiscard]] static consteval auto select(const ValidationContext &ctx) noexcept -> Selection try {
+    return {subobjects(ctx.current(), ctx.access())};
+  } catch (const meta::exception &) {
+    return {};
+  }
+};
+
 inline constexpr FieldsSelector fields{};
 inline constexpr MembersSelector members{};
 inline constexpr FunctionsSelector functions{};
@@ -93,5 +85,6 @@ inline constexpr EnumeratorsSelector enumerators{};
 inline constexpr ParametersSelector parameters{};
 inline constexpr TemplateArgumentsSelector templateArguments{};
 inline constexpr AnnotationsSelector annotations{};
+inline constexpr SubobjectsSelector subobjects{};
 
 } // namespace Miracle::meta::rules

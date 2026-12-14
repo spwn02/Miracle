@@ -4,59 +4,46 @@ import :Rule;
 
 export namespace Miracle::meta {
 
-enum class CycleHandling : u8 {
-  Reject,
-  FailRequirement,
-  AssumeSatisfied,
-};
-
-struct ValidationConfig final {
-  // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers)
-  usize maxFindings{16};
-  usize maxDepth{64};
-  usize maxRuleVisits{4096};
-  usize maxTraceEvents{128};
-  // NOLINTEND(cppcoreguidelines-avoid-magic-numbers, readability-magic-numbers)
-  CycleHandling cycles{CycleHandling::Reject};
-  bool includeAdvisories{};
-  bool trace{};
-};
-
 template <Policy P>
-[[nodiscard]] consteval auto check(const Info info, const Access access = Access::current())
-    -> ValidationCheck {
-  const ValidationContext ctx{info, access};
+[[nodiscard]] consteval auto check(const Info subject,
+    const Access access = Access::current(),
+    const ValidationConfig config = {}) -> ValidationCheck {
+  const ValidationContext ctx{subject, access, config};
   constexpr auto policy = P::rules();
 
   FindingSink sink{};
   const usize checkpoint = sink.mark();
 
   const ValidationCheck result = rules::adaptiveInvoke(policy, ctx, sink).status();
-  if (result and sink.movedFrom(checkpoint)) {
+  if (result) {
     sink.rollback(checkpoint);
-  } else if (not result and not sink.movedFrom(checkpoint)) {
-    sink.record(makeFinding(policy, ctx, statusToCode(result.status()), Severity::Error));
+  } else if (not sink.movedFrom(checkpoint)) {
+    sink.record(makeFinding(policy, ctx, statusToCode(result.status()), Severity::Error, checkpoint));
   }
 
   return ValidationCheck{result.status(), sink.snapshot(), sink.truncated()};
 }
 
 template <class T, Policy P>
-[[nodiscard]] consteval auto check(const Access access = Access::current()) -> ValidationCheck {
-  return check<P>(^^T, access);
+[[nodiscard]] consteval auto check(const Access access = Access::current(),
+    const ValidationConfig config = {}) -> ValidationCheck {
+  return check<P>(^^T, access, config);
 }
 
 template <Policy P>
-[[nodiscard]] consteval auto valid(const Info info, const Access access = Access::current()) -> bool {
-  const ValidationContext ctx{info, access};
+[[nodiscard]] consteval auto valid(const Info subject,
+    const Access access = Access::current(),
+    const ValidationConfig config = {}) -> bool {
+  const ValidationContext ctx{subject, access, config};
   constexpr auto policy = P::rules();
 
   return static_cast<bool>(rules::adaptiveInvoke(policy, ctx));
 }
 
 template <class T, Policy P>
-[[nodiscard]] consteval auto valid(const Access access = Access::current()) -> bool {
-  return valid<P>(^^T, access);
+[[nodiscard]] consteval auto valid(const Access access = Access::current(),
+    const ValidationConfig config = {}) -> bool {
+  return valid<P>(^^T, access, config);
 }
 
 template <class T, Policy P>
@@ -74,9 +61,9 @@ private:
 };
 
 template <class T, Policy P>
-[[nodiscard]] consteval auto validationSnapshot(const Access access = Access::current())
-    -> ValidationSnapshot<T, P> {
-  return ValidationSnapshot<T, P>{check<T, P>(access)};
+[[nodiscard]] consteval auto validationSnapshot(const Access access = Access::current(),
+    const ValidationConfig config = {}) -> ValidationSnapshot<T, P> {
+  return ValidationSnapshot<T, P>{check<T, P>(access, config)};
 }
 
 template <class T, Policy P>
@@ -121,34 +108,36 @@ private:
   std::string_view text_;
 };
 
-/// Aborts constant evaluation with a `ValidationError` when `info` violates `P`.
+/// Aborts constant evaluation with a `ValidationError` when `subject` violates `P`.
 template <Policy P>
-consteval auto require(Info info, Access access = Access::current()) -> void {
-  const ValidationCheck result = check<P>(info, access);
+consteval auto require(const Info subject,
+    const Access access = Access::current(),
+    const ValidationConfig config = {}) -> void {
+  const ValidationCheck result = check<P>(subject, access, config);
   if (result)
     return;
 
   const std::string_view text = result.findings().empty()
                                     ? format::message(Severity::Error, ValidationCode::RequirementFailed)
                                           .field("policy", meta::displayStringOf(^^P))
-                                          .field("subject", meta::displayStringOf(info))
+                                          .field("subject", meta::displayStringOf(subject))
                                           .view()
                                     : result.message();
-  throw ValidationError{result, info, text};
+  throw ValidationError{result, subject, text};
 }
 
 template <class T, Policy P>
-consteval auto require(Access access = Access::current()) -> void {
-  require<P>(^^T, access);
+consteval auto require(const Access access = Access::current(), const ValidationConfig config = {}) -> void {
+  require<P>(^^T, access, config);
 }
 
-/// Makes the program ill-formed through `static_assert` when `info` violates `P`; unlike `require`, the
+/// Makes the program ill-formed through `static_assert` when `subject` violates `P`; unlike `require`, the
 /// failure cannot be caught. The access context is a template argument, so it cannot capture the caller's
 /// context by default: it defaults to public members only (`Access::unprivileged()`). Pass
 /// `Access::current()` explicitly to validate with the caller's access.
-template <Info info, Policy P, Access access = Access::unprivileged()>
+template <Info subject, Policy P, Access access = Access::unprivileged(), ValidationConfig config = {}>
 consteval auto mandate() -> void {
-  constexpr ValidationCheck result = check<P>(info, access);
+  constexpr ValidationCheck result = check<P>(subject, access, config);
   // This compiler evaluates the message even when the condition holds, so a passing check renders nothing.
   constexpr std::string_view message = do {
     if constexpr (result)
@@ -159,15 +148,15 @@ consteval auto mandate() -> void {
 
     do_return format::message(Severity::Error, ValidationCode::RequirementFailed)
         .field("policy", meta::displayStringOf(^^P))
-        .field("subject", meta::displayStringOf(info))
+        .field("subject", meta::displayStringOf(subject))
         .view();
   };
   static_assert(static_cast<bool>(result), message);
 }
 
-template <class T, Policy P, Access access = Access::unprivileged()>
+template <class T, Policy P, Access access = Access::unprivileged(), ValidationConfig config = {}>
 consteval auto mandate() -> void {
-  mandate<^^T, P, access>();
+  mandate<^^T, P, access, config>();
 }
 
 } // namespace Miracle::meta
